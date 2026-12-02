@@ -1,0 +1,16 @@
+name: Build iOS
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project SISAEP.xcodeproj -scheme SISAEP
+      - name: Build iOS Simulator app
+        run: xcodebuild -project SISAEP.xcodeproj -scheme SISAEP -sdk iphonesimulator -configuration Debug -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build

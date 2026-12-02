@@ -1,0 +1,87 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000001 /* SISAEPApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* SISAEPApp.swift */; };
+		A10000000000000000000002 /* AuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* AuthStore.swift */; };
+		A10000000000000000000003 /* AuthenticationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* AuthenticationView.swift */; };
+		A10000000000000000000004 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* RootView.swift */; };
+		A10000000000000000000005 /* StudentSubjectsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* StudentSubjectsView.swift */; };
+		A10000000000000000000006 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* MainTabView.swift */; };
+		A10000000000000000000007 /* FeatureDirectoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* FeatureDirectoryView.swift */; };
+		A10000000000000000000009 /* CampusViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C /* CampusViews.swift */; };
+		A10000000000000000000008 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A50000000000000000000001 /* Supabase */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A20000000000000000000001 /* SISAEPApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SISAEPApp.swift; sourceTree = "<group>"; };
+		A20000000000000000000002 /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthStore.swift; sourceTree = "<group>"; };
+		A20000000000000000000003 /* AuthenticationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationView.swift; sourceTree = "<group>"; };
+		A20000000000000000000004 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A20000000000000000000005 /* StudentSubjectsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudentSubjectsView.swift; sourceTree = "<group>"; };
+		A20000000000000000000006 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		A20000000000000000000007 /* FeatureDirectoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureDirectoryView.swift; sourceTree = "<group>"; };
+		A20000000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A20000000000000000000009 /* Development.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Development.xcconfig; sourceTree = "<group>"; };
+		A2000000000000000000000A /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		A2000000000000000000000B /* SISAEP.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SISAEP.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A2000000000000000000000C /* CampusViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusViews.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A30000000000000000000001 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000008 /* Supabase in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A40000000000000000000001 = {isa = PBXGroup; children = (A40000000000000000000002 /* SISAEP */, A40000000000000000000003 /* Config */, A40000000000000000000004 /* Products */,); sourceTree = "<group>"; };
+		A40000000000000000000002 /* SISAEP */ = {isa = PBXGroup; children = (A20000000000000000000001 /* SISAEPApp.swift */, A20000000000000000000004 /* RootView.swift */, A40000000000000000000005 /* Auth */, A40000000000000000000006 /* Academic */, A40000000000000000000007 /* Navigation */, A40000000000000000000008 /* Features */, A20000000000000000000008 /* Info.plist */,); path = SISAEP; sourceTree = "<group>"; };
+		A40000000000000000000003 /* Config */ = {isa = PBXGroup; children = (A20000000000000000000009 /* Development.xcconfig */, A2000000000000000000000A /* Release.xcconfig */,); path = Config; sourceTree = "<group>"; };
+		A40000000000000000000004 /* Products */ = {isa = PBXGroup; children = (A2000000000000000000000B /* SISAEP.app */,); name = Products; sourceTree = "<group>"; };
+		A40000000000000000000005 /* Auth */ = {isa = PBXGroup; children = (A20000000000000000000002 /* AuthStore.swift */, A20000000000000000000003 /* AuthenticationView.swift */,); path = Auth; sourceTree = "<group>"; };
+		A40000000000000000000006 /* Academic */ = {isa = PBXGroup; children = (A20000000000000000000005 /* StudentSubjectsView.swift */,); path = Academic; sourceTree = "<group>"; };
+		A40000000000000000000007 /* Navigation */ = {isa = PBXGroup; children = (A20000000000000000000006 /* MainTabView.swift */,); path = Navigation; sourceTree = "<group>"; };
+		A40000000000000000000008 /* Features */ = {isa = PBXGroup; children = (A20000000000000000000007 /* FeatureDirectoryView.swift */, A2000000000000000000000C /* CampusViews.swift */,); path = Features; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A60000000000000000000001 /* SISAEP */ = {isa = PBXNativeTarget; buildConfigurationList = A70000000000000000000002 /* Build configuration list for PBXNativeTarget "SISAEP" */; buildPhases = (A30000000000000000000002 /* Sources */, A30000000000000000000001 /* Frameworks */, A30000000000000000000003 /* Resources */,); buildRules = (); dependencies = (); name = SISAEP; packageProductDependencies = (A50000000000000000000001 /* Supabase */,); productName = SISAEP; productReference = A2000000000000000000000B /* SISAEP.app */; productType = "com.apple.product-type.application"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A80000000000000000000001 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; TargetAttributes = {A60000000000000000000001 = {CreatedOnToolsVersion = 27.0; }; }; }; buildConfigurationList = A70000000000000000000001 /* Build configuration list for PBXProject "SISAEP" */; compatibilityVersion = "Xcode 14.0"; developmentRegion = es; hasScannedForEncodings = 0; knownRegions = (es, en, Base,); mainGroup = A40000000000000000000001; packageReferences = (A50000000000000000000002 /* XCRemoteSwiftPackageReference "supabase-swift" */,); productRefGroup = A40000000000000000000004 /* Products */; projectDirPath = ""; projectRoot = ""; targets = (A60000000000000000000001 /* SISAEP */,); };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A30000000000000000000003 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A30000000000000000000002 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* SISAEPApp.swift in Sources */, A10000000000000000000002 /* AuthStore.swift in Sources */, A10000000000000000000003 /* AuthenticationView.swift in Sources */, A10000000000000000000004 /* RootView.swift in Sources */, A10000000000000000000005 /* StudentSubjectsView.swift in Sources */, A10000000000000000000006 /* MainTabView.swift in Sources */, A10000000000000000000007 /* FeatureDirectoryView.swift in Sources */, A10000000000000000000009 /* CampusViews.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A90000000000000000000001 /* Debug project */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_STRICT_OBJC_MSGSEND = YES; GCC_C_LANGUAGE_STANDARD = gnu17; GCC_OPTIMIZATION_LEVEL = 0; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+		A90000000000000000000002 /* Release project */ = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; ENABLE_NS_ASSERTIONS = NO; GCC_C_LANGUAGE_STANDARD = gnu17; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_OPTIMIZATION_LEVEL = "-O"; }; name = Release; };
+		A90000000000000000000003 /* Debug app */ = {isa = XCBuildConfiguration; baseConfigurationReference = A20000000000000000000009 /* Development.xcconfig */; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SISAEP/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = org.sisaep.ios; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		A90000000000000000000004 /* Release app */ = {isa = XCBuildConfiguration; baseConfigurationReference = A2000000000000000000000A /* Release.xcconfig */; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SISAEP/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = org.sisaep.ios; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A90000000000000000000005 /* Project Debug list */ = {isa = XCConfigurationList; buildConfigurations = (A90000000000000000000001 /* Debug project */, A90000000000000000000002 /* Release project */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A90000000000000000000006 /* Target Debug list */ = {isa = XCConfigurationList; buildConfigurations = (A90000000000000000000003 /* Debug app */, A90000000000000000000004 /* Release app */,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A50000000000000000000002 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/supabase/supabase-swift.git"; requirement = {kind = upToNextMajorVersion; minimumVersion = 2.0.0; }; };
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A50000000000000000000001 /* Supabase */ = {isa = XCSwiftPackageProductDependency; package = A50000000000000000000002 /* XCRemoteSwiftPackageReference "supabase-swift" */; productName = Supabase; };
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A80000000000000000000001 /* Project object */;
+}
