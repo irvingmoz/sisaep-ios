@@ -179,7 +179,7 @@ final class AuthStore: ObservableObject {
             )
             try await client.auth.update(user: UserAttributes(password: cleanPassword))
             try? await client.auth.signOut()
-            email = nil
+            self.email = nil
             successMessage = "Contraseña actualizada. Ya puedes iniciar sesión."
         } catch {
             errorMessage = error.localizedDescription
