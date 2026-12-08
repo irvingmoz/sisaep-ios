@@ -2,6 +2,26 @@ import Foundation
 import Combine
 import Supabase
 
+struct GroupBlock: Decodable {
+    let dia: Int
+    let horaInicio: String
+    let horaFin: String
+
+    enum CodingKeys: String, CodingKey {
+        case dia
+        case horaInicio = "hora_inicio"
+        case horaFin = "hora_fin"
+    }
+}
+
+struct CampusProfile: Decodable {
+    let tipo: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case tipo = "id_tipo_usuario"
+    }
+}
+
 struct AvailableGroup: Decodable, Identifiable {
     let id: String
     let nombre: String
@@ -10,10 +30,11 @@ struct AvailableGroup: Decodable, Identifiable {
     let codigoMateria: String
     let versionID: String
     let libre: Bool
+    let bloques: [GroupBlock]?
     var inscrita: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, nombre, secuencia, periodo, libre, inscrita
+        case id, nombre, secuencia, periodo, libre, inscrita, bloques
         case codigoMateria = "codigo_materia"
         case versionID = "version_id"
     }
@@ -74,6 +95,8 @@ struct CampusPost: Decodable, Identifiable {
 @MainActor
 final class AuthStore: ObservableObject {
     @Published private(set) var email: String?
+    @Published private(set) var isStudent = false
+    private var authUpdates: Task<Void, Never>?
     @Published private(set) var isRestoring = true
     @Published private(set) var isWorking = false
     @Published var errorMessage: String?
@@ -111,7 +134,31 @@ final class AuthStore: ObservableObject {
             isRestoring = false
             return
         }
+        authUpdates = Task { [weak self, client] in
+            guard let client else { return }
+            for await (event, session) in await client.auth.authStateChanges {
+                guard !Task.isCancelled else { return }
+                if event == .signedOut {
+                    self?.email = nil
+                    self?.openedCampusSessionID = nil
+                    self?.isStudent = false
+                } else if event == .tokenRefreshed {
+                    self?.email = session?.user.email
+                }
+            }
+        }
         Task { await restoreSession() }
+    }
+
+    deinit { authUpdates?.cancel() }
+
+    func refreshProfile() async {
+        do {
+            let profile: CampusProfile = try await campusGET("/api/me")
+            isStudent = email != nil && profile.tipo == 1
+        } catch {
+            isStudent = false
+        }
     }
 
     private func restoreSession() async {
@@ -147,6 +194,7 @@ final class AuthStore: ObservableObject {
         defer { isWorking = false }
         defer {
             email = nil
+            isStudent = false
             openedCampusSessionID = nil
             errorMessage = nil
         }
@@ -248,6 +296,7 @@ final class AuthStore: ObservableObject {
 
     func enroll(_ group: AvailableGroup) async throws -> String {
         guard let client else { throw AppError.notConfigured }
+        guard isStudent else { throw AppError.studentRequired }
         let result: String = try await client
             .rpc("sisaep_alta_materia_alumno", params: [
                 "p_grupo": group.id,
@@ -326,9 +375,12 @@ final class AuthStore: ObservableObject {
 
 enum AppError: LocalizedError {
     case notConfigured
+    case studentRequired
 
     var errorDescription: String? {
         switch self {
+        case .studentRequired:
+            return "El alta autónoma de materias está disponible para cuentas de alumno."
         case .notConfigured:
             return "Configura la URL y la llave pública de Supabase en los ajustes de compilación de Xcode."
         }

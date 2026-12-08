@@ -7,6 +7,7 @@ struct StudentSubjectsView: View {
     @State private var busyGroup: String?
     @State private var errorMessage: String?
     @State private var resultMessage: String?
+    @State private var requiresCertificate = false
 
     var body: some View {
         List {
@@ -27,7 +28,7 @@ struct StudentSubjectsView: View {
                 }
             }
             if let resultMessage {
-                Section { Text(resultMessage).foregroundStyle(.green) }
+                Section { Text(resultMessage).foregroundStyle(requiresCertificate ? .orange : .green) }
             }
             if let errorMessage {
                 Section { Text(errorMessage).foregroundStyle(.red) }
@@ -52,6 +53,13 @@ struct StudentSubjectsView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Text(group.periodo).font(.caption).foregroundStyle(.secondary)
+            ForEach(Array((group.bloques ?? []).enumerated()), id: \.offset) { _, block in
+                let days = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+                if (1...7).contains(block.dia) {
+                    Text("\(days[block.dia - 1]) \(block.horaInicio.prefix(5))–\(block.horaFin.prefix(5))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             HStack {
                 Label(group.libre ? "Alta libre habilitada" : "Validación de padrón", systemImage: group.libre ? "person.badge.plus" : "checkmark.shield")
                     .font(.caption)
@@ -92,6 +100,7 @@ struct StudentSubjectsView: View {
         busyGroup = group.id
         errorMessage = nil
         resultMessage = nil
+        requiresCertificate = false
         defer { busyGroup = nil }
         do {
             let status = try await auth.enroll(group)
@@ -100,12 +109,18 @@ struct StudentSubjectsView: View {
                 resultMessage = "Materia inscrita correctamente."
                 await load()
             case "REQUIERE_CONSTANCIA":
+                requiresCertificate = true
                 resultMessage = "Este grupo requiere validar tu padrón o una constancia antes del alta."
             default:
                 errorMessage = "El servidor devolvió un estado de inscripción desconocido."
             }
         } catch {
-            errorMessage = error.localizedDescription
+            if String(describing: error).contains("OFERTA_DESACTUALIZADA") {
+                await load()
+                errorMessage = "La oferta cambió. Revisa el horario actualizado antes de volver a inscribirte."
+            } else {
+                errorMessage = "No se pudo confirmar la inscripción. Actualiza la lista para verificar su estado."
+            }
         }
     }
 }

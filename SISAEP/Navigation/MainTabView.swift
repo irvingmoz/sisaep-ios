@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct MainTabView: View {
+    @EnvironmentObject private var auth: AuthStore
     var body: some View {
         TabView {
             NavigationStack { HomeView() }
@@ -14,6 +15,7 @@ struct MainTabView: View {
             NavigationStack { FeatureDirectoryView() }
                 .tabItem { Label("Más", systemImage: "square.grid.2x2") }
         }
+        .task(id: auth.email) { await auth.refreshProfile() }
     }
 }
 
@@ -32,10 +34,12 @@ private struct HomeView: View {
                 .padding(.vertical, 8)
             }
             Section("Accesos") {
-                NavigationLink {
-                    StudentSubjectsView()
-                } label: {
-                    Label("Inscribir materias", systemImage: "person.badge.plus")
+                if auth.isStudent {
+                    NavigationLink {
+                        StudentSubjectsView()
+                    } label: {
+                        Label("Inscribir materias", systemImage: "person.badge.plus")
+                    }
                 }
                 NavigationLink {
                     FeatureDirectoryView()

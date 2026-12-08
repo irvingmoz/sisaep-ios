@@ -17,11 +17,14 @@ enum SisaepFeature: String, CaseIterable, Identifiable {
 }
 
 struct FeatureDirectoryView: View {
+    @EnvironmentObject private var auth: AuthStore
     var body: some View {
         List {
             Section("Académico") {
-                NavigationLink { StudentSubjectsView() } label: {
-                    Label(SisaepFeature.subjects.rawValue, systemImage: "person.badge.plus")
+                if auth.isStudent {
+                    NavigationLink { StudentSubjectsView() } label: {
+                        Label(SisaepFeature.subjects.rawValue, systemImage: "person.badge.plus")
+                    }
                 }
                 featureLink(.teacherSchedule, icon: "calendar.badge.clock")
                 featureLink(.attendance, icon: "qrcode.viewfinder")
