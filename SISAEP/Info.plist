@@ -22,12 +22,8 @@
 	<string>1</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>SISAEP usará la cámara para leer códigos QR de asistencia y constancias.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>SISAEP necesita acceso a los documentos que elijas para importar una constancia.</string>
 	<key>SUPABASE_URL</key>
-	<string>$(SISAEP_SUPABASE_URL)</string>
+	<string>https://$(SISAEP_SUPABASE_HOST)</string>
 	<key>SUPABASE_PUBLISHABLE_KEY</key>
 	<string>$(SISAEP_SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>UIApplicationSceneManifest</key>

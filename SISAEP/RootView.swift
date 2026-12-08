@@ -24,7 +24,7 @@ private struct ConfigurationView: View {
         ContentUnavailableView {
             Label("Falta configurar SISAEP", systemImage: "slider.horizontal.3")
         } description: {
-            Text("En Xcode define SISAEP_SUPABASE_URL y SISAEP_SUPABASE_PUBLISHABLE_KEY para el esquema de desarrollo.")
+            Text("En Xcode define SISAEP_SUPABASE_HOST y SISAEP_SUPABASE_PUBLISHABLE_KEY para el esquema de desarrollo.")
         }
     }
 }

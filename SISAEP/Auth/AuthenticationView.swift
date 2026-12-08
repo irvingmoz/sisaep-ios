@@ -73,8 +73,11 @@ private struct RecoveryView: View {
                     if requested {
                         TextField("Código recibido por correo", text: $code)
                             .keyboardType(.numberPad)
+                            .textContentType(.oneTimeCode)
                         SecureField("Nueva contraseña", text: $password)
+                            .textContentType(.newPassword)
                         SecureField("Confirmar contraseña", text: $confirmation)
+                            .textContentType(.newPassword)
                         Button("Actualizar contraseña") {
                             Task {
                                 await auth.completeRecovery(email: email, code: code, newPassword: password, confirmation: confirmation)

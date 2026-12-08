@@ -70,7 +70,6 @@ struct CampusCoursesView: View {
                             Text(course.nombre).font(.headline)
                             Text("Secuencia \(course.secuencia) · \(course.periodo)")
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            Text(course.profesor).font(.caption).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 4)
                     }
@@ -111,7 +110,6 @@ private struct CampusCourseDetailView: View {
             Section("Curso") {
                 LabeledContent("Secuencia", value: course.secuencia)
                 LabeledContent("Periodo", value: course.periodo)
-                LabeledContent("Profesor", value: course.profesor)
             }
             Section("Tablón") {
                 if isLoading && posts.isEmpty {
@@ -142,7 +140,10 @@ private struct CampusCourseDetailView: View {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
-        do { posts = try await auth.campusGET("/api/courses/\(course.id)/posts") }
+        do {
+            guard let id = UUID(uuidString: course.id) else { throw CampusAPIError.invalidURL }
+            posts = try await auth.campusGET("/api/courses/\(id.uuidString.lowercased())/posts")
+        }
         catch { errorMessage = error.localizedDescription }
     }
 }

@@ -1,3 +1,3 @@
-SISAEP_SUPABASE_URL =
+SISAEP_SUPABASE_HOST =
 SISAEP_SUPABASE_PUBLISHABLE_KEY =
 #include? "Development.local.xcconfig"

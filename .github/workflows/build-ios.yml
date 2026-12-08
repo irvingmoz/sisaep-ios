@@ -11,6 +11,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project SISAEP.xcodeproj -scheme SISAEP
+        run: xcodebuild -resolvePackageDependencies -project SISAEP.xcodeproj -scheme SISAEP -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData
       - name: Build iOS Simulator app
-        run: xcodebuild -project SISAEP.xcodeproj -scheme SISAEP -sdk iphonesimulator -configuration Debug -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project SISAEP.xcodeproj -scheme SISAEP -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build

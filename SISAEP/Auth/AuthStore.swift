@@ -24,13 +24,12 @@ struct CampusCourse: Decodable, Identifiable {
     let nombre: String
     let secuencia: String
     let periodo: String
-    let profesor: String
     let chat: String
     let esProfesor: Bool
     let grupoID: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, nombre, secuencia, periodo, profesor, chat
+        case id, nombre, secuencia, periodo, chat
         case esProfesor = "es_profesor"
         case grupoID = "grupo_id"
     }
@@ -83,16 +82,30 @@ final class AuthStore: ObservableObject {
     let client: SupabaseClient?
     let configurationIsValid: Bool
     private var openedCampusSessionID: String?
+    private let authBaseURL: URL?
+    private let publicKey: String
+    private let http: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 30
+        return URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+    }()
 
     init(bundle: Bundle = .main) {
         let rawURL = bundle.object(forInfoDictionaryKey: "SUPABASE_URL") as? String ?? ""
         let rawKey = bundle.object(forInfoDictionaryKey: "SUPABASE_PUBLISHABLE_KEY") as? String ?? ""
         let url = URL(string: rawURL)
         let validURL = url?.scheme == "https" && url?.host?.hasSuffix(".supabase.co") == true
-        let validKey = !rawKey.isEmpty && !rawKey.contains("$(") && !rawKey.localizedCaseInsensitiveContains("service_role")
-        let isValid = validURL && validKey
-        configurationIsValid = isValid
-        client = isValid ? SupabaseClient(supabaseURL: url!, supabaseKey: rawKey) : nil
+        let jwtParts = rawKey.split(separator: ".")
+        let claims: [String: Any]? = jwtParts.count == 3
+            ? Data(base64URL: String(jwtParts[1])).flatMap {
+                (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any]
+            } : nil
+        let validKey = rawKey.hasPrefix("sb_publishable_") || claims?["role"] as? String == "anon"
+        configurationIsValid = validURL && validKey
+        authBaseURL = configurationIsValid ? url : nil
+        publicKey = rawKey
+        client = authBaseURL.map { SupabaseClient(supabaseURL: $0, supabaseKey: rawKey) }
 
         guard configurationIsValid else {
             isRestoring = false
@@ -132,14 +145,15 @@ final class AuthStore: ObservableObject {
         guard let client else { return }
         isWorking = true
         defer { isWorking = false }
-        do {
-            try await client.auth.signOut()
+        defer {
             email = nil
             openedCampusSessionID = nil
             errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
         }
+        if openedCampusSessionID != nil {
+            let _: [String: Bool]? = try? await campusRequest("/api/session/close", method: "POST")
+        }
+        try? await client.auth.signOut(scope: .local)
     }
 
     func requestRecovery(email: String) async {
@@ -157,7 +171,7 @@ final class AuthStore: ObservableObject {
     }
 
     func completeRecovery(email: String, code: String, newPassword: String, confirmation: String) async {
-        guard let client else { return }
+        guard authBaseURL != nil else { return }
         let cleanPassword = newPassword
         guard (8...20).contains(cleanPassword.count) else {
             errorMessage = "La contraseña debe tener entre 8 y 20 caracteres."
@@ -171,24 +185,62 @@ final class AuthStore: ObservableObject {
         errorMessage = nil
         successMessage = nil
         defer { isWorking = false }
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let otp = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard otp.range(of: #"^[0-9]{6,10}$"#, options: .regularExpression) != nil else {
+            errorMessage = "Escribe el código de recuperación recibido."
+            return
+        }
         do {
-            try await client.auth.verifyOTP(
-                email: email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
-                token: code.trimmingCharacters(in: .whitespacesAndNewlines),
-                type: .recovery
-            )
-            try await client.auth.update(user: UserAttributes(password: cleanPassword))
-            try? await client.auth.signOut()
-            email = nil
+            let verification = try await recoveryRequest("verify", method: "POST", body: [
+                "email": address, "token": otp, "type": "recovery"
+            ])
+            guard let token = verification["access_token"] as? String, !token.isEmpty,
+                  let user = verification["user"] as? [String: Any],
+                  (user["email"] as? String)?.lowercased() == address else {
+                throw CampusAPIError.invalidSession
+            }
+            do {
+                _ = try await recoveryRequest("user", method: "PUT", body: ["password": cleanPassword], token: token)
+            } catch {
+                _ = try? await recoveryRequest("logout?scope=local", method: "POST", body: [:], token: token)
+                throw error
+            }
+            _ = try? await recoveryRequest("logout?scope=local", method: "POST", body: [:], token: token)
             successMessage = "Contraseña actualizada. Ya puedes iniciar sesión."
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
+    private func recoveryRequest(_ path: String, method: String, body: [String: String], token: String? = nil) async throws -> [String: Any] {
+        guard let base = authBaseURL, let url = URL(string: base.absoluteString + "/auth/v1/" + path) else {
+            throw AppError.notConfigured
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = try JSONEncoder().encode(body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(publicKey, forHTTPHeaderField: "apikey")
+        if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        let (data, response) = try await http.data(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { throw CampusAPIError.invalidResponse }
+        let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        guard (200..<300).contains(status) else {
+            let code = payload["error_code"] as? String ?? payload["code"] as? String
+            let message = code == "same_password" ? "Elige una contraseña distinta y solicita un código nuevo."
+                : method == "PUT" ? "No se pudo cambiar la contraseña. Solicita un código nuevo."
+                : "No se pudo validar el código de recuperación."
+            throw CampusAPIError.http(status, message)
+        }
+        return payload
+    }
+
     func availableGroups() async throws -> [AvailableGroup] {
         guard let client else { throw AppError.notConfigured }
-        return try await client.database
+        return try await client
             .rpc("sisaep_grupos_para_alta")
             .execute()
             .value
@@ -196,7 +248,7 @@ final class AuthStore: ObservableObject {
 
     func enroll(_ group: AvailableGroup) async throws -> String {
         guard let client else { throw AppError.notConfigured }
-        let result: String = try await client.database
+        let result: String = try await client
             .rpc("sisaep_alta_materia_alumno", params: [
                 "p_grupo": group.id,
                 "p_version": group.versionID
@@ -207,9 +259,12 @@ final class AuthStore: ObservableObject {
     }
 
     func campusGET<Response: Decodable>(_ path: String, as type: Response.Type = Response.self) async throws -> Response {
-        guard let client,
-              let rawBase = Bundle.main.object(forInfoDictionaryKey: "SUPABASE_URL") as? String,
-              let baseURL = URL(string: rawBase.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/functions/v1/sisaep-campus") else {
+        try await campusRequest(path, method: "GET")
+    }
+
+    private func campusRequest<Response: Decodable>(_ path: String, method: String) async throws -> Response {
+        guard let client, let rawBase = authBaseURL,
+              let baseURL = URL(string: rawBase.absoluteString + "/functions/v1/sisaep-campus") else {
             throw AppError.notConfigured
         }
         let session = try await client.auth.session
@@ -229,10 +284,10 @@ final class AuthStore: ObservableObject {
             start.httpMethod = "POST"
             start.httpBody = Data("{}".utf8)
             start.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            start.setValue(session.accessToken, forHTTPHeaderField: "Authorization")
+            start.setValue("Bearer " + session.accessToken, forHTTPHeaderField: "Authorization")
             start.setValue(sessionID, forHTTPHeaderField: "X-Campus-Session")
-            start.setValue((Bundle.main.object(forInfoDictionaryKey: "SUPABASE_PUBLISHABLE_KEY") as? String) ?? "", forHTTPHeaderField: "apikey")
-            let (_, startResponse) = try await URLSession.shared.data(for: start)
+            start.setValue(publicKey, forHTTPHeaderField: "apikey")
+            let (_, startResponse) = try await http.data(for: start)
             guard let startHTTP = startResponse as? HTTPURLResponse,
                   (200..<300).contains(startHTTP.statusCode) else {
                 throw CampusAPIError.sessionStart
@@ -242,14 +297,19 @@ final class AuthStore: ObservableObject {
 
         guard let url = URL(string: baseURL.absoluteString + path) else { throw CampusAPIError.invalidURL }
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = method
+        if method == "POST" {
+            request.httpBody = Data("{}".utf8)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(session.accessToken, forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer " + session.accessToken, forHTTPHeaderField: "Authorization")
         request.setValue(sessionID, forHTTPHeaderField: "X-Campus-Session")
-        request.setValue((Bundle.main.object(forInfoDictionaryKey: "SUPABASE_PUBLISHABLE_KEY") as? String) ?? "", forHTTPHeaderField: "apikey")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        request.setValue(publicKey, forHTTPHeaderField: "apikey")
+        let (data, response) = try await http.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw CampusAPIError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 { openedCampusSessionID = nil }
             throw CampusAPIError.http(http.statusCode, Self.serverMessage(data) ?? "Campus rechazó la consulta.")
         }
         let current = try await client.auth.session
@@ -301,5 +361,12 @@ private extension Data {
         let remainder = base64.count % 4
         if remainder > 0 { base64 += String(repeating: "=", count: 4 - remainder) }
         self.init(base64Encoded: base64)
+    }
+}
+
+
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 }
