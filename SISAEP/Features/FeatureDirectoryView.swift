@@ -27,9 +27,9 @@ struct FeatureDirectoryView: View {
                         Label(SisaepFeature.subjects.rawValue, systemImage: "person.badge.plus")
                     }
                 }
-                featureLink(.teacherSchedule, icon: "calendar.badge.clock")
+                if auth.isTeacher { featureLink(.teacherSchedule, icon: "calendar.badge.clock") }
                 featureLink(.attendance, icon: "qrcode.viewfinder")
-                featureLink(.certificates, icon: "doc.text.viewfinder")
+                if auth.isStudent { featureLink(.certificates, icon: "doc.text.viewfinder") }
             }
             Section("Campus") {
                 featureLink(.campus, icon: "building.2")
@@ -66,6 +66,8 @@ struct FeatureDirectoryView: View {
         case .profile: AccountView()
         case .messages: CampusChatsView()
         case .attendance: AttendanceView()
+        case .teacherSchedule: TeacherSubjectsView()
+        case .certificates: CertificatesView()
         default: FeatureDetailView(feature: feature)
         }
     }

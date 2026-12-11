@@ -67,12 +67,18 @@ struct AgendaEvent: Decodable, Identifiable {
 }
 
 struct CampusClassEvent: Decodable, Identifiable {
-    let id: String
-    let accion: String
+    struct Notice: Decodable, Identifiable {
+        let id: String
+        let titulo: String
+        let contenido: String
+    }
+
+    let curso: UUID
     let fecha: String
-    let titulo: String?
-    let nombre: String?
-    let curso_nombre: String?
+    let curso_nombre: String
+    let confirmada: Bool
+    let avisos: [Notice]
+    var id: String { curso.uuidString + fecha }
 }
 
 struct AgendaDraft: Encodable {
@@ -162,9 +168,11 @@ struct AcademicAgendaView: View {
                 else if activity.isEmpty && !busy { Text("Sin actividad registrada").foregroundStyle(.secondary) }
                 ForEach(activity) { event in
                     VStack(alignment: .leading) {
-                        Text(event.titulo ?? event.accion)
-                        if let course = event.curso_nombre ?? event.nombre {
-                            Text(course).foregroundStyle(.secondary)
+                        Text(event.curso_nombre).font(.headline)
+                        if event.confirmada { Label("Clase confirmada", systemImage: "checkmark.circle") }
+                        ForEach(event.avisos) { notice in
+                            Text(notice.titulo)
+                            Text(notice.contenido).foregroundStyle(.secondary)
                         }
                     }
                 }

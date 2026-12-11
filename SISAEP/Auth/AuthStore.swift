@@ -381,7 +381,7 @@ final class AuthStore: ObservableObject {
 
     func backend<Response: Decodable>(
         _ path: String, method: String = "GET", body: Data? = nil,
-        authenticated: Bool = true, query: [URLQueryItem] = []
+        authenticated: Bool = true, query: [URLQueryItem] = [], contentType: String = "application/json"
     ) async throws -> Response {
         guard let base = authBaseURL, let client,
               var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
@@ -395,7 +395,7 @@ final class AuthStore: ObservableObject {
         request.httpBody = body
         request.setValue(publicKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if body != nil { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
         let session = authenticated ? try await client.auth.session : nil
         if let session {
             request.setValue("Bearer " + session.accessToken, forHTTPHeaderField: "Authorization")
@@ -518,7 +518,7 @@ final class AuthStore: ObservableObject {
 
     private static func serverMessage(_ data: Data) -> String? {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        return json["message"] as? String ?? json["error"] as? String
+        return json["message"] as? String ?? json["mensaje"] as? String ?? json["error"] as? String
     }
 }
 

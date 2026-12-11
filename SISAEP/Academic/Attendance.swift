@@ -62,6 +62,8 @@ struct TeacherSubject: Decodable, Identifiable {
     let secuencia: String
     let periodo: String
     let habilitada: Bool?
+    let archivada: Bool?
+    let eliminada: Bool?
 }
 
 struct AttendanceEvent: Codable, Identifiable {
