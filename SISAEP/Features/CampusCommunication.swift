@@ -26,7 +26,7 @@ struct CampusMessage: Decodable, Identifiable {
     let leidos: Int?
 }
 
-struct CampusMessageDraft: Encodable {
+struct CampusMessageDraft: Codable {
     let id: UUID
     let contenido: String
 }
@@ -175,6 +175,7 @@ private struct NewCampusChatView: View {
 
 struct CampusChatView: View {
     @EnvironmentObject private var auth: AuthStore
+    @EnvironmentObject private var offline: OfflineActions
     let id: UUID
     let title: String
     var closed = false
@@ -207,6 +208,17 @@ struct CampusChatView: View {
                     if let count = message.leidos, count > 0 { Text("Leído por \(count)").font(.caption) }
                 }
                 .task(id: message.id) { await recordRead(message) }
+            }
+            ForEach(offline.entries.filter { entry in
+                if case let .message(chat) = entry.kind { return chat == id }
+                return false
+            }) { entry in
+                if let message = try? JSONDecoder().decode(CampusMessageDraft.self, from: entry.body) {
+                    VStack(alignment: .leading) {
+                        Text(message.contenido)
+                        Text(entry.rejection ?? "Pendiente de envío").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
             if let error { Text(error).foregroundStyle(.red) }
         }
@@ -265,10 +277,10 @@ struct CampusChatView: View {
         let message = attempt.flatMap { $0.contenido == value ? $0 : nil } ?? CampusMessageDraft(id: UUID(), contenido: value)
         attempt = message
         do {
-            let _: EmptyResponse = try await auth.campusPOST(path + "/messages", body: message)
+            let sent = try await offline.enqueue(id: message.id, kind: .message(id), body: message, auth: auth)
             draft = ""
             attempt = nil
-            await load()
+            if sent { await load() }
         } catch { self.error = error.localizedDescription }
     }
 
@@ -326,7 +338,7 @@ struct CampusNotificationsView: View {
             Text(SchoolDate.display(row.creada_en))
             if let text = row.cuerpo, !text.isEmpty { Text(text) }
             if let task = row.tarea {
-                NavigationLink("Ver tarea") { CampusTaskView(id: task, title: row.titulo, teacher: auth.isTeacher) }
+                NavigationLink("Ver tarea") { CampusTaskView(id: task, title: row.titulo, teacher: auth.isTeacher, course: row.curso) }
             }
             if let chat = row.chat {
                 NavigationLink("Abrir conversación") { CampusChatView(id: chat, title: row.titulo) }

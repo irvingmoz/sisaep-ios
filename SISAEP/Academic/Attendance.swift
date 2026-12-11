@@ -307,7 +307,7 @@ struct AttendanceView: View {
         let queue = AttendanceQueue(owner: owner)
         for entry in try queue.read() {
             guard try await auth.currentAccountID() == owner.uuidString.lowercased() else { throw CampusAPIError.accountChanged }
-            let record: AttendanceRecord = try await auth.rpc("sisaep_registrar_asistencia", body: ["p_evento": entry])
+            let record: AttendanceRecord = try await auth.rpc("sisaep_registrar_asistencia", body: ["p_evento": entry], expectedOwner: owner)
             let rows = try queue.read().filter { $0.id != entry.id }
             try queue.write(rows)
             pending = rows

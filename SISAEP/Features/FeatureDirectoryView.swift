@@ -68,20 +68,8 @@ struct FeatureDirectoryView: View {
         case .attendance: AttendanceView()
         case .teacherSchedule: TeacherSubjectsView()
         case .certificates: CertificatesView()
-        default: FeatureDetailView(feature: feature)
+        case .offline: OfflineActionsView()
+        case .subjects: StudentSubjectsView()
         }
-    }
-}
-
-struct FeatureDetailView: View {
-    let feature: SisaepFeature
-
-    var body: some View {
-        ContentUnavailableView {
-            Label(feature.rawValue, systemImage: "hammer")
-        } description: {
-            Text("La adaptación SwiftUI de esta función está pendiente. Se conectará al mismo backend y conservará las reglas actuales de Android.")
-        }
-        .navigationTitle(feature.rawValue)
     }
 }

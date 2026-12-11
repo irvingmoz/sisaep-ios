@@ -84,9 +84,10 @@ struct CampusPost: Decodable, Identifiable {
     let nombre: String
     let creadoEn: String
     let venceEn: String?
+    let archivo: UUID?
 
     enum CodingKeys: String, CodingKey {
-        case id, tipo, titulo, contenido, nombre
+        case id, tipo, titulo, contenido, nombre, archivo
         case creadoEn = "creado_en"
         case venceEn = "vence_en"
     }
@@ -95,6 +96,7 @@ struct CampusPost: Decodable, Identifiable {
 @MainActor
 final class AuthStore: ObservableObject {
     @Published private(set) var email: String?
+    @Published private(set) var currentUserID: UUID?
     @Published private(set) var isStudent = false
     @Published private(set) var isTeacher = false
     private var authUpdates: Task<Void, Never>?
@@ -141,10 +143,12 @@ final class AuthStore: ObservableObject {
                 guard !Task.isCancelled else { return }
                 if event == .signedOut {
                     self?.email = nil
+                    self?.currentUserID = nil
                     self?.openedCampusSessionID = nil
                     self?.isStudent = false
                     self?.isTeacher = false
                 } else if event == .tokenRefreshed {
+                    self?.currentUserID = session?.user.id
                     self?.email = session?.user.email
                 }
             }
@@ -170,8 +174,10 @@ final class AuthStore: ObservableObject {
         guard let client else { return }
         do {
             let session = try await client.auth.session
+            currentUserID = session.user.id
             email = session.user.email
         } catch {
+            currentUserID = nil
             email = nil
         }
     }
@@ -185,6 +191,7 @@ final class AuthStore: ObservableObject {
         do {
             try await client.auth.signIn(email: email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), password: password)
             let session = try await client.auth.session
+            currentUserID = session.user.id
             self.email = session.user.email
             openedCampusSessionID = nil
         } catch {
@@ -198,6 +205,7 @@ final class AuthStore: ObservableObject {
         defer { isWorking = false }
         defer {
             email = nil
+            currentUserID = nil
             isStudent = false
             isTeacher = false
             openedCampusSessionID = nil
@@ -324,11 +332,20 @@ final class AuthStore: ObservableObject {
     }
 
     private func campusRequest<Response: Decodable>(_ path: String, method: String, body: Data? = nil) async throws -> Response {
+        let data = try await campusData(path, method: method, body: body)
+        return try JSONDecoder().decode(Response.self, from: data.isEmpty ? Data("{}".utf8) : data)
+    }
+
+    func campusData(
+        _ path: String, method: String = "GET", body: Data? = nil,
+        contentType: String = "application/json", idempotencyKey: UUID? = nil, expectedOwner: UUID? = nil
+    ) async throws -> Data {
         guard let client, let rawBase = authBaseURL,
               let baseURL = URL(string: rawBase.absoluteString + "/functions/v1/sisaep-campus") else {
             throw AppError.notConfigured
         }
         let session = try await client.auth.session
+        if let expectedOwner, session.user.id != expectedOwner { throw CampusAPIError.accountChanged }
         let tokenParts = session.accessToken.split(separator: ".")
         guard tokenParts.count == 3,
               let claimsData = Data(base64URL: String(tokenParts[1])),
@@ -361,7 +378,10 @@ final class AuthStore: ObservableObject {
         request.httpMethod = method
         if method == "POST" {
             request.httpBody = body ?? Data("{}".utf8)
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+            if let idempotencyKey {
+                request.setValue(idempotencyKey.uuidString.lowercased(), forHTTPHeaderField: "Idempotency-Key")
+            }
         }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Bearer " + session.accessToken, forHTTPHeaderField: "Authorization")
@@ -375,13 +395,12 @@ final class AuthStore: ObservableObject {
         }
         let current = try await client.auth.session
         guard current.user.id == session.user.id else { throw CampusAPIError.accountChanged }
-        let decoder = JSONDecoder()
-        return try decoder.decode(Response.self, from: data)
+        return data
     }
 
     func backend<Response: Decodable>(
         _ path: String, method: String = "GET", body: Data? = nil,
-        authenticated: Bool = true, query: [URLQueryItem] = [], contentType: String = "application/json"
+        authenticated: Bool = true, query: [URLQueryItem] = [], contentType: String = "application/json", expectedOwner: UUID? = nil
     ) async throws -> Response {
         guard let base = authBaseURL, let client,
               var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
@@ -397,6 +416,7 @@ final class AuthStore: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if body != nil { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
         let session = authenticated ? try await client.auth.session : nil
+        if let expectedOwner, session?.user.id != expectedOwner { throw CampusAPIError.accountChanged }
         if let session {
             request.setValue("Bearer " + session.accessToken, forHTTPHeaderField: "Authorization")
         }
@@ -425,9 +445,9 @@ final class AuthStore: ObservableObject {
     }
 
     func rpc<Payload: Encodable, Response: Decodable>(
-        _ name: String, body: Payload, authenticated: Bool = true
+        _ name: String, body: Payload, authenticated: Bool = true, expectedOwner: UUID? = nil
     ) async throws -> Response {
-        try await backend("/rest/v1/rpc/" + name, method: "POST", body: JSONEncoder().encode(body), authenticated: authenticated)
+        try await backend("/rest/v1/rpc/" + name, method: "POST", body: JSONEncoder().encode(body), authenticated: authenticated, expectedOwner: expectedOwner)
     }
 
     func registrationSchools() async throws -> [RegistrationSchool] {

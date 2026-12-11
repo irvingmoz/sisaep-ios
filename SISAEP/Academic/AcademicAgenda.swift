@@ -223,6 +223,7 @@ struct AcademicAgendaView: View {
 
 private struct NewAgendaEventView: View {
     @EnvironmentObject private var auth: AuthStore
+    @EnvironmentObject private var offline: OfflineActions
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var place = ""
@@ -272,9 +273,8 @@ private struct NewAgendaEventView: View {
         let draft = attempt.flatMap { $0.p_evento == values ? $0 : nil } ?? AgendaDraft(p_id: UUID(), p_evento: values)
         attempt = draft
         do {
-            let _: CampusProfile = try await auth.campusGET("/api/me")
-            let _: AgendaEvent = try await auth.rpc("sisaep_guardar_evento_offline", body: draft)
-            await saved()
+            let sent = try await offline.enqueue(id: draft.p_id, kind: .event, body: draft, auth: auth)
+            if sent { await saved() }
             dismiss()
         } catch { self.error = error.localizedDescription }
     }

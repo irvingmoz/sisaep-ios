@@ -21,6 +21,7 @@ struct CampusSubmission: Decodable, Identifiable {
     let nombre: String?
     let entregado_en: String
     let fuera_de_plazo: Bool?
+    let archivo: UUID?
     let revisiones: [CampusReview]?
 }
 
@@ -30,13 +31,22 @@ struct CampusTaskView: View {
     let title: String
     let teacher: Bool
     var description: String? = nil
+    var course: UUID? = nil
 
     @State private var submissions: [CampusSubmission] = []
     @State private var busy = false
     @State private var error: String?
     @State private var content = ""
-    @State private var attempt: CampusMessageDraft?
+    @State private var attempt: SubmissionDraft?
     @State private var grading: CampusSubmission?
+    @State private var selectingFile = false
+    @State private var attachment: CampusUpload?
+
+    private struct SubmissionDraft: Encodable {
+        let id: UUID
+        let contenido: String
+        let archivo: UUID?
+    }
 
     private var path: String { "/api/posts/\(id.uuidString.lowercased())/submissions" }
 
@@ -51,6 +61,9 @@ struct CampusTaskView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         if teacher, let name = submission.nombre { Text(name).font(.headline) }
                         Text(submission.contenido)
+                        if let file = submission.archivo {
+                            NavigationLink("Ver adjunto") { CampusAttachmentView(id: file) }
+                        }
                         Text(SchoolDate.display(submission.entregado_en)).font(.caption)
                         if submission.fuera_de_plazo == true { Text("Fuera de plazo").foregroundStyle(.secondary) }
                         ForEach(submission.revisiones ?? []) { review in
@@ -66,14 +79,22 @@ struct CampusTaskView: View {
             if !teacher {
                 Section("Entregar tarea") {
                     TextField("Escribe tu entrega", text: $content, axis: .vertical)
+                    if course != nil {
+                        Button(attachment?.name ?? "Adjuntar archivo", systemImage: "paperclip") { selectingFile = true }
+                        if attachment != nil { Button("Quitar adjunto", role: .destructive) { attachment = nil } }
+                    }
                     Button("Enviar entrega") { Task { await submit() } }
-                        .disabled(busy || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || content.count > 20000)
+                        .disabled(busy || (attachment == nil && content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) || content.count > 20000)
                 }
             }
         }
         .navigationTitle(title)
         .task { await load() }
         .refreshable { await load() }
+        .fileImporter(isPresented: $selectingFile, allowedContentTypes: [.item]) { selection in
+            do { attachment = try CampusUpload(url: selection.get()); error = nil }
+            catch { self.error = error.localizedDescription }
+        }
         .sheet(item: $grading) { selected in
             CampusReviewView(id: selected.id) { await load() }
         }
@@ -90,11 +111,15 @@ struct CampusTaskView: View {
     private func submit() async {
         busy = true
         defer { busy = false }
-        let entry = attempt.flatMap { $0.contenido == content ? $0 : nil } ?? CampusMessageDraft(id: UUID(), contenido: content)
-        attempt = entry
         do {
+            var file: UUID?
+            if let attachment, let course { file = try await attachment.send(to: course, authenticatedBy: auth, privateFile: true).id }
+            let entry = attempt.flatMap { $0.contenido == content && $0.archivo == file ? $0 : nil }
+                ?? SubmissionDraft(id: UUID(), contenido: content, archivo: file)
+            attempt = entry
             let _: EmptyResponse = try await auth.campusPOST(path, body: entry)
             content = ""
+            attachment = nil
             attempt = nil
             await load()
         } catch { self.error = error.localizedDescription }
@@ -212,6 +237,8 @@ struct CampusPostEditor: View {
     @State private var busy = false
     @State private var error: String?
     @State private var attempt: Draft?
+    @State private var selectingFile = false
+    @State private var attachment: CampusUpload?
 
     private struct Draft: Encodable, Equatable {
         let id: UUID
@@ -219,6 +246,7 @@ struct CampusPostEditor: View {
         let titulo: String
         let contenido: String
         let vence_en: String?
+        let archivo: UUID?
     }
 
     var body: some View {
@@ -227,6 +255,7 @@ struct CampusPostEditor: View {
                 Picker("Tipo", selection: $kind) {
                     Text("Aviso").tag("AVISO")
                     Text("Tarea").tag("TAREA")
+                    Text("Archivo").tag("ARCHIVO")
                 }
                 TextField("Título", text: $title)
                 TextField("Contenido", text: $message, axis: .vertical)
@@ -234,10 +263,17 @@ struct CampusPostEditor: View {
                     Toggle("Fecha límite", isOn: $hasDueDate)
                     if hasDueDate { DatePicker("Entrega", selection: $date) }
                 }
+                Button(attachment?.name ?? "Adjuntar archivo", systemImage: "paperclip") { selectingFile = true }
+                if attachment != nil { Button("Quitar adjunto", role: .destructive) { attachment = nil } }
                 if let error { Text(error).foregroundStyle(.red) }
-                Button("Publicar") { Task { await send() } }.disabled(busy || title.isEmpty || title.count > 200 || message.count > 20000)
+                Button("Publicar") { Task { await send() } }
+                    .disabled(busy || title.isEmpty || title.count > 200 || message.count > 20000 || (kind == "ARCHIVO" && attachment == nil))
             }
             .navigationTitle("Nueva publicación")
+            .fileImporter(isPresented: $selectingFile, allowedContentTypes: [.item]) { selection in
+                do { attachment = try CampusUpload(url: selection.get()); error = nil }
+                catch { self.error = error.localizedDescription }
+            }
             .toolbar { Button("Cerrar") { dismiss() }.disabled(busy) }
             .interactiveDismissDisabled(busy)
         }
@@ -246,12 +282,12 @@ struct CampusPostEditor: View {
     private func send() async {
         busy = true
         defer { busy = false }
-        let next = Draft(id: attempt?.id ?? UUID(), tipo: kind, titulo: title, contenido: message,
-                         vence_en: kind == "TAREA" && hasDueDate ? date.ISO8601Format() : nil)
-        let entry = next == attempt ? next : Draft(id: UUID(), tipo: next.tipo, titulo: next.titulo,
-                                                    contenido: next.contenido, vence_en: next.vence_en)
-        attempt = entry
         do {
+            let file = try await attachment?.send(to: course, authenticatedBy: auth, privateFile: false).id
+            let due = kind == "TAREA" && hasDueDate ? date.ISO8601Format() : nil
+            let next = Draft(id: attempt?.id ?? UUID(), tipo: kind, titulo: title, contenido: message, vence_en: due, archivo: file)
+            let entry = next == attempt ? next : Draft(id: UUID(), tipo: kind, titulo: title, contenido: message, vence_en: due, archivo: file)
+            attempt = entry
             let _: EmptyResponse = try await auth.campusPOST("/api/courses/\(course.uuidString.lowercased())/posts", body: entry)
             await published()
             dismiss()

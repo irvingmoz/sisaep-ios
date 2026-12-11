@@ -16,7 +16,7 @@ struct CampusAgendaView: View {
                 ForEach(tasks) { task in
                     VStack(alignment: .leading, spacing: 5) {
                         if let id = UUID(uuidString: task.id) {
-                            NavigationLink(task.titulo) { CampusTaskView(id: id, title: task.titulo, teacher: task.esProfesor) }
+                            NavigationLink(task.titulo) { CampusTaskView(id: id, title: task.titulo, teacher: task.esProfesor, course: UUID(uuidString: task.curso)) }
                                 .font(.headline)
                         } else { Text(task.titulo).font(.headline) }
                         Text("\(task.cursoNombre) · Secuencia \(task.secuencia)")
@@ -117,6 +117,9 @@ private struct CampusCourseDetailView: View {
                 if let chat = UUID(uuidString: course.chat) {
                     NavigationLink("Chat del grupo") { CampusChatView(id: chat, title: course.nombre) }
                 }
+                if let id = UUID(uuidString: course.id) {
+                    NavigationLink("Archivos del curso") { CampusCourseFilesView(id: id) }
+                }
                 if let id = UUID(uuidString: course.id), course.esProfesor {
                     NavigationLink("Calificaciones") { CampusGradebookView(id: id) }
                     Button("Publicar aviso o tarea") { publishing = true }
@@ -132,7 +135,7 @@ private struct CampusCourseDetailView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             if post.tipo == "TAREA", let id = UUID(uuidString: post.id) {
                                 NavigationLink(post.titulo) {
-                                    CampusTaskView(id: id, title: post.titulo, teacher: course.esProfesor, description: post.contenido)
+                                    CampusTaskView(id: id, title: post.titulo, teacher: course.esProfesor, description: post.contenido, course: UUID(uuidString: course.id))
                                 }
                                 .font(.headline)
                             } else {
@@ -140,6 +143,9 @@ private struct CampusCourseDetailView: View {
                             }
                             Text(post.tipo).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             Text(post.contenido).font(.body)
+                            if let file = post.archivo {
+                                NavigationLink("Ver adjunto") { CampusAttachmentView(id: file) }
+                            }
                             Text("\(post.nombre) · \(post.creadoEn)").font(.caption2).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 4)
