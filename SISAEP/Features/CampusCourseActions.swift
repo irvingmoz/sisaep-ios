@@ -1,0 +1,260 @@
+import SwiftUI
+
+struct CampusReview: Decodable, Identifiable {
+    let id: UUID
+    let comentario: String
+    let calificacion: Grade?
+}
+
+struct Grade: Decodable {
+    let text: String
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if let number = try? value.decode(Double.self) { text = number.formatted() }
+        else { text = try value.decode(String.self) }
+    }
+}
+
+struct CampusSubmission: Decodable, Identifiable {
+    let id: UUID
+    let contenido: String
+    let nombre: String?
+    let entregado_en: String
+    let fuera_de_plazo: Bool?
+    let revisiones: [CampusReview]?
+}
+
+struct CampusTaskView: View {
+    @EnvironmentObject private var auth: AuthStore
+    let id: UUID
+    let title: String
+    let teacher: Bool
+    var description: String? = nil
+
+    @State private var submissions: [CampusSubmission] = []
+    @State private var busy = false
+    @State private var error: String?
+    @State private var content = ""
+    @State private var attempt: CampusMessageDraft?
+    @State private var grading: CampusSubmission?
+
+    private var path: String { "/api/posts/\(id.uuidString.lowercased())/submissions" }
+
+    var body: some View {
+        List {
+            if let description, !description.isEmpty { Text(description) }
+            if busy { ProgressView() }
+            if let error { Text(error).foregroundStyle(.red) }
+            Section(teacher ? "Entregas" : "Mis entregas") {
+                if submissions.isEmpty && !busy { Text("Aún no hay entregas").foregroundStyle(.secondary) }
+                ForEach(submissions) { submission in
+                    VStack(alignment: .leading, spacing: 6) {
+                        if teacher, let name = submission.nombre { Text(name).font(.headline) }
+                        Text(submission.contenido)
+                        Text(SchoolDate.display(submission.entregado_en)).font(.caption)
+                        if submission.fuera_de_plazo == true { Text("Fuera de plazo").foregroundStyle(.secondary) }
+                        ForEach(submission.revisiones ?? []) { review in
+                            if let grade = review.calificacion {
+                                Label(grade.text + " / 100", systemImage: "checkmark.seal")
+                            }
+                            if !review.comentario.isEmpty { Text(review.comentario).foregroundStyle(.secondary) }
+                        }
+                        if teacher { Button("Revisar entrega") { grading = submission } }
+                    }
+                }
+            }
+            if !teacher {
+                Section("Entregar tarea") {
+                    TextField("Escribe tu entrega", text: $content, axis: .vertical)
+                    Button("Enviar entrega") { Task { await submit() } }
+                        .disabled(busy || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || content.count > 20000)
+                }
+            }
+        }
+        .navigationTitle(title)
+        .task { await load() }
+        .refreshable { await load() }
+        .sheet(item: $grading) { selected in
+            CampusReviewView(id: selected.id) { await load() }
+        }
+    }
+
+    private func load() async {
+        busy = true
+        defer { busy = false }
+        do { submissions = try await auth.campusGET(path); error = nil }
+        catch is CancellationError { }
+        catch { self.error = error.localizedDescription }
+    }
+
+    private func submit() async {
+        busy = true
+        defer { busy = false }
+        let entry = attempt.flatMap { $0.contenido == content ? $0 : nil } ?? CampusMessageDraft(id: UUID(), contenido: content)
+        attempt = entry
+        do {
+            let _: EmptyResponse = try await auth.campusPOST(path, body: entry)
+            content = ""
+            attempt = nil
+            await load()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct CampusReviewView: View {
+    @EnvironmentObject private var auth: AuthStore
+    @Environment(\.dismiss) private var dismiss
+    let id: UUID
+    let saved: () async -> Void
+    @State private var grade = ""
+    @State private var comment = ""
+    @State private var error: String?
+    @State private var busy = false
+    @State private var attempt: ReviewDraft?
+
+    private struct ReviewDraft: Encodable {
+        let id: UUID
+        let comentario: String
+        let calificacion: Double?
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Calificación de 0 a 100", text: $grade).keyboardType(.decimalPad)
+                TextField("Comentario", text: $comment, axis: .vertical)
+                if let error { Text(error).foregroundStyle(.red) }
+                Button("Guardar revisión") { Task { await save() } }
+                    .disabled(busy || (grade.isEmpty && comment.isEmpty) || comment.count > 10_000)
+            }
+            .navigationTitle("Revisión")
+            .toolbar { Button("Cerrar") { dismiss() }.disabled(busy) }
+            .interactiveDismissDisabled(busy)
+        }
+    }
+
+    private func save() async {
+        let number = Double(grade.replacingOccurrences(of: ",", with: "."))
+        guard grade.isEmpty || number.map({ (0...100).contains($0) }) == true else {
+            error = "La calificación debe estar entre 0 y 100."
+            return
+        }
+        let entry = attempt.flatMap { $0.comentario == comment && $0.calificacion == number ? $0 : nil }
+            ?? ReviewDraft(id: UUID(), comentario: comment, calificacion: number)
+        attempt = entry
+        busy = true
+        defer { busy = false }
+        do {
+            let _: EmptyResponse = try await auth.campusPOST("/api/submissions/\(id.uuidString.lowercased())/reviews", body: entry)
+            await saved()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct CampusGradebookView: View {
+    @EnvironmentObject private var auth: AuthStore
+    let id: UUID
+    @State private var rows: [Row] = []
+    @State private var error: String?
+    @State private var busy = true
+
+    private struct Row: Decodable, Identifiable {
+        let alumno: UUID
+        let tarea: UUID
+        let nombre: String
+        let titulo: String
+        let estado: String
+        let calificacion: Grade?
+        let comentario: String?
+        var id: String { alumno.uuidString + tarea.uuidString }
+    }
+
+    var body: some View {
+        List {
+            if busy { ProgressView() }
+            if let error { Text(error).foregroundStyle(.red) }
+            if !busy && error == nil && rows.isEmpty { Text("Sin calificaciones").foregroundStyle(.secondary) }
+            ForEach(rows) { row in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(row.nombre).font(.headline)
+                    Text(row.titulo)
+                    Text(row.calificacion.map { $0.text + " / 100" } ?? row.estado.replacingOccurrences(of: "_", with: " "))
+                        .foregroundStyle(.secondary)
+                    if let text = row.comentario, !text.isEmpty { Text(text) }
+                }
+            }
+        }
+        .navigationTitle("Calificaciones")
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        busy = true
+        defer { busy = false }
+        do { rows = try await auth.campusGET("/api/courses/\(id.uuidString.lowercased())/gradebook"); error = nil }
+        catch is CancellationError { }
+        catch { self.error = error.localizedDescription }
+    }
+}
+
+struct CampusPostEditor: View {
+    @EnvironmentObject private var auth: AuthStore
+    @Environment(\.dismiss) private var dismiss
+    let course: UUID
+    let published: () async -> Void
+    @State private var kind = "AVISO"
+    @State private var title = ""
+    @State private var message = ""
+    @State private var hasDueDate = false
+    @State private var date = Date()
+    @State private var busy = false
+    @State private var error: String?
+    @State private var attempt: Draft?
+
+    private struct Draft: Encodable, Equatable {
+        let id: UUID
+        let tipo: String
+        let titulo: String
+        let contenido: String
+        let vence_en: String?
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Tipo", selection: $kind) {
+                    Text("Aviso").tag("AVISO")
+                    Text("Tarea").tag("TAREA")
+                }
+                TextField("Título", text: $title)
+                TextField("Contenido", text: $message, axis: .vertical)
+                if kind == "TAREA" {
+                    Toggle("Fecha límite", isOn: $hasDueDate)
+                    if hasDueDate { DatePicker("Entrega", selection: $date) }
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+                Button("Publicar") { Task { await send() } }.disabled(busy || title.isEmpty || title.count > 200 || message.count > 20000)
+            }
+            .navigationTitle("Nueva publicación")
+            .toolbar { Button("Cerrar") { dismiss() }.disabled(busy) }
+            .interactiveDismissDisabled(busy)
+        }
+    }
+
+    private func send() async {
+        busy = true
+        defer { busy = false }
+        let next = Draft(id: attempt?.id ?? UUID(), tipo: kind, titulo: title, contenido: message,
+                         vence_en: kind == "TAREA" && hasDueDate ? date.ISO8601Format() : nil)
+        let entry = next == attempt ? next : Draft(id: UUID(), tipo: next.tipo, titulo: next.titulo,
+                                                    contenido: next.contenido, vence_en: next.vence_en)
+        attempt = entry
+        do {
+            let _: EmptyResponse = try await auth.campusPOST("/api/courses/\(course.uuidString.lowercased())/posts", body: entry)
+            await published()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}

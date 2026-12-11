@@ -15,7 +15,10 @@ struct CampusAgendaView: View {
             } else {
                 ForEach(tasks) { task in
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(task.titulo).font(.headline)
+                        if let id = UUID(uuidString: task.id) {
+                            NavigationLink(task.titulo) { CampusTaskView(id: id, title: task.titulo, teacher: task.esProfesor) }
+                                .font(.headline)
+                        } else { Text(task.titulo).font(.headline) }
                         Text("\(task.cursoNombre) · Secuencia \(task.secuencia)")
                             .font(.subheadline).foregroundStyle(.secondary)
                         Text(task.venceEn ?? "Sin fecha límite")
@@ -104,12 +107,20 @@ private struct CampusCourseDetailView: View {
     @State private var posts: [CampusPost] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var publishing = false
 
     var body: some View {
         List {
             Section("Curso") {
                 LabeledContent("Secuencia", value: course.secuencia)
                 LabeledContent("Periodo", value: course.periodo)
+                if let chat = UUID(uuidString: course.chat) {
+                    NavigationLink("Chat del grupo") { CampusChatView(id: chat, title: course.nombre) }
+                }
+                if let id = UUID(uuidString: course.id), course.esProfesor {
+                    NavigationLink("Calificaciones") { CampusGradebookView(id: id) }
+                    Button("Publicar aviso o tarea") { publishing = true }
+                }
             }
             Section("Tablón") {
                 if isLoading && posts.isEmpty {
@@ -119,7 +130,14 @@ private struct CampusCourseDetailView: View {
                 } else {
                     ForEach(posts) { post in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(post.titulo).font(.headline)
+                            if post.tipo == "TAREA", let id = UUID(uuidString: post.id) {
+                                NavigationLink(post.titulo) {
+                                    CampusTaskView(id: id, title: post.titulo, teacher: course.esProfesor, description: post.contenido)
+                                }
+                                .font(.headline)
+                            } else {
+                                Text(post.titulo).font(.headline)
+                            }
                             Text(post.tipo).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             Text(post.contenido).font(.body)
                             Text("\(post.nombre) · \(post.creadoEn)").font(.caption2).foregroundStyle(.secondary)
@@ -131,6 +149,11 @@ private struct CampusCourseDetailView: View {
             if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
         }
         .navigationTitle(course.nombre)
+        .sheet(isPresented: $publishing) {
+            if let id = UUID(uuidString: course.id) {
+                CampusPostEditor(course: id) { await load() }
+            }
+        }
         .task { await load() }
         .refreshable { await load() }
     }

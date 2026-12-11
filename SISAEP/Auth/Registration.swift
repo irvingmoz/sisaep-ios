@@ -12,14 +12,14 @@ struct RegistrationReceipt: Codable {
     }
 
     private static let key = [
-        kSecClass: kSecClassGenericPassword,
-        kSecAttrService: "org.sisaep.ios.registration",
-        kSecAttrAccount: "receipt"
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "org.sisaep.ios.registration",
+        kSecAttrAccount as String: "receipt"
     ] as [String: Any]
 
     static func load() -> Self? {
         var query = key
-        query[kSecReturnData] = true
+        query[kSecReturnData as String] = true
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data else { return nil }
@@ -28,8 +28,8 @@ struct RegistrationReceipt: Codable {
 
     func save() throws {
         var item = Self.key
-        item[kSecValueData] = try JSONEncoder().encode(self)
-        item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        item[kSecValueData as String] = try JSONEncoder().encode(self)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else {
             throw RegistrationError("No se pudo guardar el comprobante en este dispositivo.")
         }

@@ -34,6 +34,8 @@ private struct HomeView: View {
                 .padding(.vertical, 8)
             }
             Section("Accesos") {
+                NavigationLink { NoticeFeedView() } label: { Label("Noticias y avisos", systemImage: "newspaper") }
+                NavigationLink { CampusNotificationsView() } label: { Label("Notificaciones", systemImage: "bell") }
                 if auth.isStudent {
                     NavigationLink {
                         StudentSubjectsView()

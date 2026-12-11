@@ -17,6 +17,10 @@
 		A10000000000000000000008 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A50000000000000000000001 /* Supabase */; };
 		A10000000000000000000010 /* Registration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* Registration.swift */; };
 		A10000000000000000000011 /* AcademicAgenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* AcademicAgenda.swift */; };
+		A10000000000000000000012 /* CampusCommunication.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* CampusCommunication.swift */; };
+		A10000000000000000000013 /* CampusCourseActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000013 /* CampusCourseActions.swift */; };
+		A10000000000000000000014 /* AccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000014 /* AccountViews.swift */; };
+		A10000000000000000000015 /* Attendance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000015 /* Attendance.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +38,10 @@
 		A2000000000000000000000C /* CampusViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusViews.swift; sourceTree = "<group>"; };
 		A20000000000000000000010 /* Registration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Registration.swift; sourceTree = "<group>"; };
 		A20000000000000000000011 /* AcademicAgenda.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcademicAgenda.swift; sourceTree = "<group>"; };
+		A20000000000000000000012 /* CampusCommunication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusCommunication.swift; sourceTree = "<group>"; };
+		A20000000000000000000013 /* CampusCourseActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusCourseActions.swift; sourceTree = "<group>"; };
+		A20000000000000000000014 /* AccountViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountViews.swift; sourceTree = "<group>"; };
+		A20000000000000000000015 /* Attendance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attendance.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -46,9 +54,9 @@
 		A40000000000000000000003 /* Config */ = {isa = PBXGroup; children = (A20000000000000000000009 /* Development.xcconfig */, A2000000000000000000000A /* Release.xcconfig */,); path = Config; sourceTree = "<group>"; };
 		A40000000000000000000004 /* Products */ = {isa = PBXGroup; children = (A2000000000000000000000B /* SISAEP.app */,); name = Products; sourceTree = "<group>"; };
 		A40000000000000000000005 /* Auth */ = {isa = PBXGroup; children = (A20000000000000000000002 /* AuthStore.swift */, A20000000000000000000003 /* AuthenticationView.swift */,A20000000000000000000010 /* Registration.swift */,); path = Auth; sourceTree = "<group>"; };
-		A40000000000000000000006 /* Academic */ = {isa = PBXGroup; children = (A20000000000000000000005 /* StudentSubjectsView.swift */,A20000000000000000000011 /* AcademicAgenda.swift */,); path = Academic; sourceTree = "<group>"; };
+		A40000000000000000000006 /* Academic */ = {isa = PBXGroup; children = (A20000000000000000000005 /* StudentSubjectsView.swift */,A20000000000000000000011 /* AcademicAgenda.swift */,A20000000000000000000015 /* Attendance.swift */,); path = Academic; sourceTree = "<group>"; };
 		A40000000000000000000007 /* Navigation */ = {isa = PBXGroup; children = (A20000000000000000000006 /* MainTabView.swift */,); path = Navigation; sourceTree = "<group>"; };
-		A40000000000000000000008 /* Features */ = {isa = PBXGroup; children = (A20000000000000000000007 /* FeatureDirectoryView.swift */, A2000000000000000000000C /* CampusViews.swift */,); path = Features; sourceTree = "<group>"; };
+		A40000000000000000000008 /* Features */ = {isa = PBXGroup; children = (A20000000000000000000007 /* FeatureDirectoryView.swift */, A2000000000000000000000C /* CampusViews.swift */,A20000000000000000000012 /* CampusCommunication.swift */,A20000000000000000000013 /* CampusCourseActions.swift */,A20000000000000000000014 /* AccountViews.swift */,); path = Features; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -64,7 +72,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A30000000000000000000002 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* SISAEPApp.swift in Sources */, A10000000000000000000002 /* AuthStore.swift in Sources */, A10000000000000000000003 /* AuthenticationView.swift in Sources */, A10000000000000000000004 /* RootView.swift in Sources */, A10000000000000000000005 /* StudentSubjectsView.swift in Sources */, A10000000000000000000006 /* MainTabView.swift in Sources */, A10000000000000000000007 /* FeatureDirectoryView.swift in Sources */, A10000000000000000000009 /* CampusViews.swift in Sources */,A10000000000000000000010 /* Registration.swift in Sources */,A10000000000000000000011 /* AcademicAgenda.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		A30000000000000000000002 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* SISAEPApp.swift in Sources */, A10000000000000000000002 /* AuthStore.swift in Sources */, A10000000000000000000003 /* AuthenticationView.swift in Sources */, A10000000000000000000004 /* RootView.swift in Sources */, A10000000000000000000005 /* StudentSubjectsView.swift in Sources */, A10000000000000000000006 /* MainTabView.swift in Sources */, A10000000000000000000007 /* FeatureDirectoryView.swift in Sources */, A10000000000000000000009 /* CampusViews.swift in Sources */,A10000000000000000000010 /* Registration.swift in Sources */,A10000000000000000000011 /* AcademicAgenda.swift in Sources */,A10000000000000000000012 /* CampusCommunication.swift in Sources */,A10000000000000000000013 /* CampusCourseActions.swift in Sources */,A10000000000000000000014 /* AccountViews.swift in Sources */,A10000000000000000000015 /* Attendance.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */

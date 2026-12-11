@@ -22,6 +22,8 @@
 	<string>1</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>SISAEP usa la cámara para leer códigos QR de asistencia.</string>
 	<key>SUPABASE_URL</key>
 	<string>https://$(SISAEP_SUPABASE_HOST)</string>
 	<key>SUPABASE_PUBLISHABLE_KEY</key>

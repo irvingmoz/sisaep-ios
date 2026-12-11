@@ -9,7 +9,8 @@ enum SisaepFeature: String, CaseIterable, Identifiable {
     case campus = "Campus y cursos"
     case messages = "Chats y mensajes"
     case tasks = "Tareas y calificaciones"
-    case notices = "Avisos y notificaciones"
+    case notices = "Noticias y avisos"
+    case notifications = "Notificaciones de Campus"
     case profile = "Perfil, sesiones y privacidad"
     case offline = "Modo sin conexión"
 
@@ -34,7 +35,8 @@ struct FeatureDirectoryView: View {
                 featureLink(.campus, icon: "building.2")
                 featureLink(.messages, icon: "bubble.left.and.bubble.right")
                 featureLink(.tasks, icon: "checklist")
-                featureLink(.notices, icon: "bell")
+                featureLink(.notices, icon: "newspaper")
+                featureLink(.notifications, icon: "bell")
             }
             Section("Cuenta y sincronización") {
                 featureLink(.registration, icon: "person.crop.circle.badge.plus")
@@ -58,6 +60,12 @@ struct FeatureDirectoryView: View {
         switch feature {
         case .campus: CampusCoursesView()
         case .tasks: CampusAgendaView()
+        case .registration: RegistrationView()
+        case .notices: NoticeFeedView()
+        case .notifications: CampusNotificationsView()
+        case .profile: AccountView()
+        case .messages: CampusChatsView()
+        case .attendance: AttendanceView()
         default: FeatureDetailView(feature: feature)
         }
     }
