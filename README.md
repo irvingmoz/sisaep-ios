@@ -5,16 +5,17 @@ Port nativo de SISAEP a SwiftUI. Este repositorio contiene solo el proyecto iOS 
 ## Abrir
 
 1. Abre `SISAEP.xcodeproj` con Xcode en macOS.
-2. Crea `Config/Development.local.xcconfig` a partir del ejemplo incluido abajo y pon ahí `SISAEP_SUPABASE_HOST` y `SISAEP_SUPABASE_PUBLISHABLE_KEY`. No uses una `service_role` key.
-3. Ejecuta el esquema `SISAEP` en un simulador o iPhone.
+2. Ejecuta el esquema `SISAEP` en un simulador o iPhone.
+
+Las compilaciones Debug y Release usan el mismo proyecto de Supabase que Android y el panel administrativo. Puedes iniciar sesión con tu cuenta existente de SISAEP. La configuración compartida está en `Config/Supabase.xcconfig` y usa una clave publicable para la app.
 
 La app usa el SDK oficial `supabase-swift` 2.x. Las sesiones se guardan mediante el almacenamiento seguro del SDK. El backend de producción no se cambia desde este proyecto.
 
-Ejemplo local (este archivo no se sube a Git):
+Para usar un proyecto de pruebas, puedes sobrescribir estos valores en `Config/Development.local.xcconfig` o `Config/Release.local.xcconfig`. Git ignora ambos archivos. Usa la clave publicable del proyecto de pruebas.
 
 ```xcconfig
 SISAEP_SUPABASE_HOST = TU-PROYECTO.supabase.co
-SISAEP_SUPABASE_PUBLISHABLE_KEY = TU_LLAVE_PUBLICA
+SISAEP_SUPABASE_PUBLISHABLE_KEY = sb_publishable_...
 ```
 
 ## Estado de portabilidad

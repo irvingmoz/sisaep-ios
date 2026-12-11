@@ -14,3 +14,10 @@ jobs:
         run: xcodebuild -resolvePackageDependencies -project SISAEP.xcodeproj -scheme SISAEP -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData
       - name: Build iOS Simulator app
         run: xcodebuild -project SISAEP.xcodeproj -scheme SISAEP -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Verify bundled Supabase configuration
+        run: |
+          plist=build/DerivedData/Build/Products/Debug-iphonesimulator/SISAEP.app/Info.plist
+          url=$(/usr/libexec/PlistBuddy -c 'Print :SUPABASE_URL' "$plist")
+          key=$(/usr/libexec/PlistBuddy -c 'Print :SUPABASE_PUBLISHABLE_KEY' "$plist")
+          [[ "$url" == "https://wdgsvdjojwjebjrpgopn.supabase.co" ]]
+          [[ "$key" == sb_publishable_?* ]]

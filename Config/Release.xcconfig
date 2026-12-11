@@ -1,3 +1,2 @@
-SISAEP_SUPABASE_HOST =
-SISAEP_SUPABASE_PUBLISHABLE_KEY =
+#include "Supabase.xcconfig"
 #include? "Release.local.xcconfig"
