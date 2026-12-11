@@ -6,9 +6,11 @@ struct CampusChat: Decodable, Identifiable {
     let ultimo: String?
     let pendientes: Int?
     let cerrada_en: String?
+    let tipo: String?
+    let creador: UUID?
+    let academico: Bool?
 
     var title: String { titulo ?? "Conversación" }
-    var path: String { "/api/chats/" + id.uuidString.lowercased() }
 }
 
 struct CampusPerson: Decodable, Identifiable {
@@ -52,7 +54,7 @@ struct CampusChatsView: View {
             if !busy && items.isEmpty && error == nil { Text("Sin conversaciones").foregroundStyle(.secondary) }
             ForEach(items) { chat in
                 NavigationLink {
-                    CampusChatView(id: chat.id, title: chat.title, closed: chat.cerrada_en != nil)
+                    CampusChatView(chat: chat)
                 } label: {
                     VStack(alignment: .leading) {
                         Text(chat.title).font(.headline)
@@ -65,7 +67,7 @@ struct CampusChatsView: View {
         .navigationTitle("Chats")
         .navigationDestination(isPresented: $chatCreated) {
             if let selection {
-                CampusChatView(id: selection.id, title: selection.title, closed: selection.cerrada_en != nil)
+                CampusChatView(chat: selection)
             }
         }
         .toolbar { Button("Nueva conversación", systemImage: "square.and.pencil") { newChat = true } }
@@ -168,7 +170,8 @@ private struct NewCampusChatView: View {
                 id: id, tipo: group ? "GRUPO" : "DIRECTO", titulo: title, usuarios: selected.map(\.id)
             ))
             created(CampusChat(id: response.id, titulo: group ? title : selected.first?.nombre,
-                               ultimo: nil, pendientes: nil, cerrada_en: response.cerrada_en))
+                               ultimo: nil, pendientes: nil, cerrada_en: response.cerrada_en,
+                               tipo: response.tipo, creador: response.creador, academico: response.academico))
         } catch { self.error = error.localizedDescription }
     }
 }
@@ -176,9 +179,13 @@ private struct NewCampusChatView: View {
 struct CampusChatView: View {
     @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var offline: OfflineActions
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     let id: UUID
     let title: String
-    var closed = false
+    let info: CampusChat?
+    let courseTeacher: Bool
+    @State private var closed: Bool
     @State private var messages: [CampusMessage] = []
     @State private var people: [CampusPerson] = []
     @State private var showPeople = false
@@ -189,6 +196,33 @@ struct CampusChatView: View {
     @State private var loading = false
     @State private var hasOlder = false
     @State private var recorded: Set<UUID> = []
+    @State private var transition: String?
+    @State private var editingMembers = false
+
+    init(id: UUID, title: String, closed: Bool = false, courseTeacher: Bool = false) {
+        self.id = id
+        self.title = title
+        self.info = nil
+        self.courseTeacher = courseTeacher
+        _closed = State(initialValue: closed)
+    }
+
+    init(chat: CampusChat) {
+        id = chat.id
+        title = chat.title
+        info = chat
+        courseTeacher = false
+        _closed = State(initialValue: chat.cerrada_en != nil)
+    }
+
+    private var creator: Bool {
+        guard let creator = info?.creador else { return false }
+        return creator == auth.currentUserID
+    }
+
+    private var canManage: Bool { creator && info?.tipo == "GRUPO" && info?.academico != true && !closed }
+    private var canClose: Bool { !closed && ((creator && info?.tipo == "GRUPO") || courseTeacher) }
+    private var canLeave: Bool { !creator && info?.tipo == "GRUPO" && info?.academico != true }
 
     private var path: String { "/api/chats/" + id.uuidString.lowercased() }
 
@@ -244,12 +278,93 @@ struct CampusChatView: View {
                     } catch { self.error = error.localizedDescription }
                 }
             }
+            if canClose || canLeave {
+                Menu("Administrar grupo", systemImage: "ellipsis.circle") {
+                    if canClose { Button("Cerrar conversación", role: .destructive) { transition = "close" } }
+                    if canLeave { Button("Salir del grupo", role: .destructive) { transition = "leave" } }
+                }
+            }
         }
         .sheet(isPresented: $showPeople) {
-            NavigationStack { List(people) { Text($0.nombre) }.navigationTitle("Participantes") }
+            NavigationStack {
+                List {
+                    ForEach(people) { person in
+                        if canManage && person.id != auth.currentUserID {
+                            HStack {
+                                Text(person.nombre)
+                                Spacer()
+                                Button("Retirar", role: .destructive) { transition = person.id.uuidString }
+                            }
+                        } else {
+                            Text(person.nombre)
+                        }
+                    }
+                    if canManage { Button("Añadir participante") { editingMembers = true } }
+                }
+                .navigationTitle("Participantes")
+                .toolbar { Button("Cerrar") { showPeople = false } }
+                .sheet(isPresented: $editingMembers) { CampusAddParticipantView(chat: id) { await loadPeople() } }
+                .confirmationDialog("¿Retirar a este participante?", isPresented: Binding(
+                    get: { transition.flatMap(UUID.init(uuidString:)) != nil },
+                    set: { if !$0 { transition = nil } }
+                ), titleVisibility: .visible) {
+                    Button("Retirar", role: .destructive) { runTransition() }
+                }
+                if let error { Text(error).foregroundStyle(.red).padding() }
+            }
         }
-        .task { await load() }
+        .confirmationDialog(transition == "leave" ? "¿Salir del grupo?" : "¿Cerrar la conversación?", isPresented: Binding(
+            get: { transition == "leave" || transition == "close" },
+            set: { if !$0 { transition = nil } }
+        ), titleVisibility: .visible) {
+            Button("Confirmar", role: .destructive) { runTransition() }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await load()
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(12)) } catch { return }
+                await loadNewMessages()
+            }
+        }
         .refreshable { await load() }
+    }
+
+    private func loadPeople() async {
+        do { people = try await auth.campusGET(path + "/members") }
+        catch { self.error = error.localizedDescription }
+    }
+
+    private func runTransition() {
+        guard let transition else { return }
+        self.transition = nil
+        Task {
+            do {
+                if let user = UUID(uuidString: transition) {
+                    let _: EmptyResponse = try await auth.campusPOST(path + "/remove", body: ["usuario": user])
+                    await loadPeople()
+                } else {
+                    let _: EmptyResponse = try await auth.campusPOST(path + "/" + transition, body: [String: String]())
+                    if transition == "leave" { dismiss() }
+                    else { closed = true }
+                }
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func loadNewMessages() async {
+        guard !loading, !sending else { return }
+        guard let cursor = messages.compactMap({ $0.secuencia.flatMap(Int64.init) }).max() else {
+            await load()
+            return
+        }
+        do {
+            let rows: [CampusMessage] = try await auth.campusGET(path + "/messages?after=" + String(cursor))
+            guard !Task.isCancelled else { return }
+            let existing = Set(messages.map(\.id))
+            messages.append(contentsOf: rows.filter { !existing.contains($0.id) })
+        } catch is CancellationError { }
+        catch { }
     }
 
     private func load(older: Bool = false) async {
@@ -367,5 +482,51 @@ struct CampusNotificationsView: View {
             if let index = rows.firstIndex(where: { $0.id == row.id }) { rows[index].vista = true }
         } catch is CancellationError { }
         catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct CampusAddParticipantView: View {
+    @EnvironmentObject private var auth: AuthStore
+    @Environment(\.dismiss) private var dismiss
+    let chat: UUID
+    let added: () async -> Void
+
+    @State private var query = ""
+    @State private var results: [CampusPerson] = []
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Buscar en tu plantel", text: $query).onSubmit { Task { await search() } }
+                Button("Buscar") { Task { await search() } }.disabled(busy || query.count < 2)
+                ForEach(results) { person in
+                    Button("Añadir a " + person.nombre) { Task { await add(person) } }.disabled(busy)
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+            }
+            .navigationTitle("Añadir participante")
+            .toolbar { Button("Cerrar") { dismiss() }.disabled(busy) }
+        }
+    }
+
+    private func search() async {
+        let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.count >= 2, let term = value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return }
+        busy = true
+        defer { busy = false }
+        do { results = try await auth.campusGET("/api/users?q=" + term); error = nil }
+        catch { self.error = error.localizedDescription }
+    }
+
+    private func add(_ person: CampusPerson) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let _: EmptyResponse = try await auth.campusPOST("/api/chats/\(chat.uuidString.lowercased())/members", body: ["usuarios": [person.id]])
+            await added()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
     }
 }

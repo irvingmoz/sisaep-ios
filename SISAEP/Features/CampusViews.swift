@@ -115,7 +115,7 @@ private struct CampusCourseDetailView: View {
                 LabeledContent("Secuencia", value: course.secuencia)
                 LabeledContent("Periodo", value: course.periodo)
                 if let chat = UUID(uuidString: course.chat) {
-                    NavigationLink("Chat del grupo") { CampusChatView(id: chat, title: course.nombre) }
+                    NavigationLink("Chat del grupo") { CampusChatView(id: chat, title: course.nombre, courseTeacher: course.esProfesor) }
                 }
                 if let id = UUID(uuidString: course.id) {
                     NavigationLink("Archivos del curso") { CampusCourseFilesView(id: id) }
