@@ -24,8 +24,8 @@ struct CampusAuditView: View {
     }
 
     private struct Record: Decodable, Identifiable {
-        let id: UUID
         let secuencia: String
+        var id: String { secuencia }
         let nombre: String?
         let accion: String?
         let titulo: String?

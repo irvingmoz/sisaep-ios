@@ -251,9 +251,10 @@ private struct CertificateDraftView: View {
         error = nil
         do {
             let account = try await auth.currentAccountID()
+            guard let owner = UUID(uuidString: account) else { throw CampusAPIError.invalidSession }
             let _: CampusProfile = try await auth.campusGET("/api/me")
             let matches: [AccountProfile] = try await auth.backend("/rest/v1/sic_usuarios",
-                query: [URLQueryItem(name: "id_usuario", value: "eq." + account)])
+                query: [URLQueryItem(name: "id_usuario", value: "eq." + account)], expectedOwner: owner)
             guard let profile = matches.first, profile.id_tipo_usuario == 1 else {
                 throw RegistrationError("Inicia sesión como alumno para importar una constancia.")
             }
@@ -263,13 +264,14 @@ private struct CertificateDraftView: View {
             struct Upload: Encodable { let id: UUID; let bytes: Int; let mime: String; let sha256: String }
             let checksum = SHA256.hash(data: source.bytes).map { String(format: "%02x", $0) }.joined()
             var remote: CertificateRemote = try await auth.backend("/functions/v1/sisaep-constancias/importaciones",
-                method: "POST", body: JSONEncoder().encode(Upload(id: source.id, bytes: source.bytes.count, mime: source.mime, sha256: checksum)))
+                method: "POST", body: JSONEncoder().encode(Upload(id: source.id, bytes: source.bytes.count, mime: source.mime, sha256: checksum)), expectedOwner: owner)
+            guard auth.currentUserID == owner else { throw CampusAPIError.accountChanged }
             try await saved(remote.id)
             if remote.archivo_guardado != true {
-                remote = try await auth.backend(remote.route + "/archivo", method: "PUT", body: source.bytes, contentType: source.mime)
+                remote = try await auth.backend(remote.route + "/archivo", method: "PUT", body: source.bytes, contentType: source.mime, expectedOwner: owner)
             }
             if remote.estado != "LISTA" && remote.estado != "APLICADA" {
-                remote = try await auth.backend(remote.route + "/borrador", method: "POST", body: JSONEncoder().encode(draft))
+                remote = try await auth.backend(remote.route + "/borrador", method: "POST", body: JSONEncoder().encode(draft), expectedOwner: owner)
             }
             result = remote
         } catch { self.error = error.localizedDescription }
