@@ -64,6 +64,7 @@ struct TeacherSubjectsView: View {
                         Text(item.nombre_materia).font(.headline)
                         Text(item.secuencia + " · " + item.periodo)
                         if item.archivada == true { Text("Archivada").font(.caption) }
+                        NavigationLink("Gestionar materia") { TeacherSubjectDetailView(subject: item) { await load() } }
                         Button(item.archivada == true ? "Restaurar" : "Archivar") {
                             Task { await archive(item) }
                         }
@@ -288,5 +289,120 @@ private struct TeacherManualScheduleView: View {
             let _: TeacherSubject = try await auth.rpc("sisaep_crear_materia_horario", body: entry)
             message = "Alta confirmada para " + row.nombre + "."
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct TeacherSubjectDetailView: View {
+    @EnvironmentObject private var auth: AuthStore
+    @Environment(\.dismiss) private var dismiss
+    let subject: TeacherSubject
+    let updated: () async -> Void
+    @State private var name = ""
+    @State private var confirming = false
+    @State private var confirmation = ""
+    @State private var showRoster = false
+    @State private var error: String?
+    @State private var notice: String?
+    @State private var busy = false
+
+    var body: some View {
+        Form {
+            Section("Materia") {
+                LabeledContent("Secuencia", value: subject.secuencia)
+                LabeledContent("Periodo", value: subject.periodo)
+                TextField("Nombre de la materia", text: $name)
+                Button("Guardar nombre") { Task { await update() } }.disabled(busy || name.isEmpty || name == subject.nombre_materia)
+            }
+            Button("Ver alumnos", systemImage: "person.2") { showRoster = true }
+            Section("Eliminar materia") {
+                Toggle("Confirmo que quiero eliminarla", isOn: $confirming)
+                if confirming {
+                    TextField("Escribe confirmar", text: $confirmation)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button("Eliminar materia", role: .destructive) { Task { await delete() } }
+                        .disabled(busy || confirmation != "confirmar")
+                }
+            }
+            if let notice { Text(notice).foregroundStyle(.secondary) }
+            if let error { Text(error).foregroundStyle(.red) }
+        }
+        .navigationTitle(subject.nombre_materia)
+        .onAppear { if name.isEmpty { name = subject.nombre_materia } }
+        .sheet(isPresented: $showRoster) {
+            NavigationStack {
+                TeacherRosterView(id: subject.id)
+                    .toolbar { Button("Cerrar") { showRoster = false } }
+            }
+        }
+    }
+
+    private func update() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let _: TeacherSubject = try await auth.rpc("sisaep_editar_materia", body: [
+                "p_materia": subject.id.uuidString.lowercased(), "p_nombre": name.trimmingCharacters(in: .whitespacesAndNewlines)
+            ])
+            await updated()
+            notice = "Nombre actualizado."
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func delete() async {
+        busy = true
+        defer { busy = false }
+        struct Request: Encodable { let p_materia: UUID; let p_seguro: Bool; let p_confirmacion: String }
+        do {
+            let _: EmptyResponse = try await auth.rpc("sisaep_eliminar_materia",
+                body: Request(p_materia: subject.id, p_seguro: confirming, p_confirmacion: confirmation))
+            await updated()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct TeacherRosterView: View {
+    @EnvironmentObject private var auth: AuthStore
+    let id: UUID
+    @State private var roster: Roster?
+    @State private var busy = true
+    @State private var error: String?
+
+    private struct Roster: Decodable {
+        struct Student: Decodable, Identifiable {
+            let id: UUID
+            let nombre: String
+            let boleta: String?
+        }
+        let alumnos: [Student]
+        let nombre_materia: String
+    }
+
+    var body: some View {
+        List {
+            if busy { ProgressView() }
+            if let error { Text(error).foregroundStyle(.red) }
+            if let roster {
+                ForEach(roster.alumnos) { student in
+                    VStack(alignment: .leading) {
+                        Text(student.nombre)
+                        if let number = student.boleta { Text(number).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+                if roster.alumnos.isEmpty { Text("Sin alumnos inscritos").foregroundStyle(.secondary) }
+            }
+        }
+        .navigationTitle(roster?.nombre_materia ?? "Alumnos")
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        busy = true
+        defer { busy = false }
+        do { roster = try await auth.campusGET("/api/materias/\(id.uuidString.lowercased())/alumnos"); error = nil }
+        catch is CancellationError { }
+        catch { self.error = error.localizedDescription }
     }
 }

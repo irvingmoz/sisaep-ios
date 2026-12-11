@@ -122,6 +122,7 @@ private struct CampusCourseDetailView: View {
                 }
                 if let id = UUID(uuidString: course.id), course.esProfesor {
                     NavigationLink("Calificaciones") { CampusGradebookView(id: id) }
+                    NavigationLink("Confirmar clase o publicar aviso") { CampusClassEventEditor(course: id) }
                     Button("Publicar aviso o tarea") { publishing = true }
                 }
             }

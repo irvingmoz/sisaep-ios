@@ -1,5 +1,6 @@
 import SwiftUI
 import VisionKit
+import UniformTypeIdentifiers
 import CoreImage.CIFilterBuiltins
 
 struct StudentQR: Codable {
@@ -387,6 +388,7 @@ private struct AttendanceReportView: View {
     @State private var error: String?
     @State private var busy = false
     @State private var loaded = false
+    @State private var exporting = false
 
     var body: some View {
         List {
@@ -394,6 +396,9 @@ private struct AttendanceReportView: View {
             DatePicker("Hasta", selection: $to, displayedComponents: .date)
             Button("Consultar") { Task { await load() } }
                 .disabled(busy || SchoolDate.day(from) > SchoolDate.day(to))
+            if !rows.isEmpty && !busy {
+                Button("Exportar CSV", systemImage: "square.and.arrow.up") { exporting = true }
+            }
             if busy { ProgressView() }
             if let error { Text(error).foregroundStyle(.red) }
             if loaded && rows.isEmpty && error == nil { Text("Sin asistencias para esas fechas.") }
@@ -407,6 +412,23 @@ private struct AttendanceReportView: View {
         }
         .environment(\.timeZone, SchoolDate.timeZone)
         .navigationTitle("Reporte de asistencias")
+        .fileExporter(isPresented: $exporting, document: LocalExport(bytes: csv()),
+                      contentType: .commaSeparatedText, defaultFilename: "Asistencias.csv") { result in
+            if case .failure(let error) = result { self.error = error.localizedDescription }
+        }
+    }
+
+    private func csv() -> Data {
+        let header = ["Alumno", "Materia", "Secuencia", "Registro"]
+        let values = rows.map { [$0.nombre_alumno, $0.nombre_materia ?? "", $0.secuencia ?? "", $0.registrado_en] }
+        let lines = ([header] + values).map { row in
+            row.map { field -> String in
+                let initial = field.trimmingCharacters(in: .whitespacesAndNewlines).first
+                let escaped = initial.map { "=+-@".contains($0) } == true ? "'" + field : field
+                return "\"" + escaped.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            }.joined(separator: ",")
+        }
+        return Data(("\u{FEFF}" + lines.joined(separator: "\r\n")).utf8)
     }
 
     private func load() async {

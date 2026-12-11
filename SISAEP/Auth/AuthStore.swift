@@ -16,9 +16,11 @@ struct GroupBlock: Decodable {
 
 struct CampusProfile: Decodable {
     let tipo: Int?
+    let operador: Bool?
 
     enum CodingKeys: String, CodingKey {
         case tipo = "id_tipo_usuario"
+        case operador
     }
 }
 
@@ -99,6 +101,8 @@ final class AuthStore: ObservableObject {
     @Published private(set) var currentUserID: UUID?
     @Published private(set) var isStudent = false
     @Published private(set) var isTeacher = false
+    @Published private(set) var isOperator = false
+    @Published private(set) var canPublishNotices = false
     private var authUpdates: Task<Void, Never>?
     @Published private(set) var isRestoring = true
     @Published private(set) var isWorking = false
@@ -147,6 +151,8 @@ final class AuthStore: ObservableObject {
                     self?.openedCampusSessionID = nil
                     self?.isStudent = false
                     self?.isTeacher = false
+                    self?.isOperator = false
+                    self?.canPublishNotices = false
                 } else if event == .tokenRefreshed {
                     self?.currentUserID = session?.user.id
                     self?.email = session?.user.email
@@ -163,9 +169,13 @@ final class AuthStore: ObservableObject {
             let profile: CampusProfile = try await campusGET("/api/me")
             isStudent = email != nil && profile.tipo == 1
             isTeacher = email != nil && profile.tipo == 2
+            isOperator = email != nil && profile.operador == true
+            canPublishNotices = email != nil && (profile.tipo == 3 || profile.tipo == 4)
         } catch {
             isStudent = false
             isTeacher = false
+            isOperator = false
+            canPublishNotices = false
         }
     }
 
@@ -208,6 +218,8 @@ final class AuthStore: ObservableObject {
             currentUserID = nil
             isStudent = false
             isTeacher = false
+            isOperator = false
+            canPublishNotices = false
             openedCampusSessionID = nil
             errorMessage = nil
         }

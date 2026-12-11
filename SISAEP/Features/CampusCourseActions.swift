@@ -294,3 +294,67 @@ struct CampusPostEditor: View {
         } catch { self.error = error.localizedDescription }
     }
 }
+
+struct CampusClassEventEditor: View {
+    @EnvironmentObject private var auth: AuthStore
+    let course: UUID
+    @State private var action = "CONFIRMAR"
+    @State private var date = Date()
+    @State private var title = ""
+    @State private var message = ""
+    @State private var busy = false
+    @State private var error: String?
+    @State private var notice: String?
+    @State private var pending: Request?
+
+    private struct Request: Encodable, Equatable {
+        let id: UUID
+        let fecha: String
+        let accion: String
+        let titulo: String?
+        let contenido: String?
+        let capturado_en: String
+
+        func matches(day: String, action: String, title: String?, message: String?) -> Bool {
+            fecha == day && accion == action && titulo == title && contenido == message
+        }
+    }
+
+    var body: some View {
+        Form {
+            DatePicker("Fecha de clase", selection: $date, displayedComponents: .date)
+            Picker("Acción", selection: $action) {
+                Text("Confirmar clase").tag("CONFIRMAR")
+                Text("Publicar aviso").tag("AVISO")
+            }
+            if action == "AVISO" {
+                TextField("Título", text: $title)
+                TextField("Aviso", text: $message, axis: .vertical)
+            }
+            Button("Guardar") { Task { await save() } }
+                .disabled(busy || (action == "AVISO" && (title.isEmpty || title.count > 200 || message.isEmpty || message.count > 20000)))
+            if let notice { Text(notice).foregroundStyle(.secondary) }
+            if let error { Text(error).foregroundStyle(.red) }
+        }
+        .environment(\.timeZone, SchoolDate.timeZone)
+        .navigationTitle("Actividad de clase")
+    }
+
+    private func save() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        let day = SchoolDate.day(date)
+        let heading = action == "AVISO" ? title : nil
+        let content = action == "AVISO" ? message : nil
+        let entry = pending.flatMap { $0.matches(day: day, action: action, title: heading, message: content) ? $0 : nil }
+            ?? Request(id: UUID(), fecha: day, accion: action, titulo: heading, contenido: content, capturado_en: Date().ISO8601Format())
+        pending = entry
+        do {
+            let _: EmptyResponse = try await auth.campusPOST("/api/courses/\(course.uuidString.lowercased())/class-events", body: entry)
+            notice = action == "AVISO" ? "Aviso publicado." : "Clase confirmada."
+            title = ""
+            message = ""
+        } catch { self.error = error.localizedDescription }
+    }
+}

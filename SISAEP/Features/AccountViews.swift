@@ -11,6 +11,7 @@ struct SchoolNotice: Decodable, Identifiable {
 struct NoticeFeedView: View {
     @EnvironmentObject private var auth: AuthStore
     @State private var notices: [SchoolNotice] = []
+    @State private var adding = false
     @State private var busy = true
     @State private var error: String?
 
@@ -41,6 +42,12 @@ struct NoticeFeedView: View {
             }
         }
         .navigationTitle("Noticias y avisos")
+        .toolbar {
+            if auth.canPublishNotices {
+                Button("Publicar aviso", systemImage: "plus") { adding = true }
+            }
+        }
+        .sheet(isPresented: $adding) { PublishNoticeView { await load() } }
         .task { await load() }
         .refreshable { await load() }
     }
@@ -192,6 +199,60 @@ private struct ChangeAccountPasswordView: View {
             let _: EmptyResponse = try await auth.campusPOST("/api/account/password",
                 body: ["actual": current, "nueva": replacement, "confirmacion": confirmation])
             success = true
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct PublishNoticeView: View {
+    @EnvironmentObject private var auth: AuthStore
+    @Environment(\.dismiss) private var dismiss
+    let published: () async -> Void
+    @State private var title = ""
+    @State private var message = ""
+    @State private var category = "informativo"
+    @State private var hasExpiry = false
+    @State private var expiration = Date().addingTimeInterval(3600)
+    @State private var busy = false
+    @State private var error: String?
+    @State private var last: NoticeRequest?
+
+    private struct NoticeRequest: Encodable {
+        let p_id: UUID
+        let p_aviso: [String: String]
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Título", text: $title)
+                TextField("Contenido", text: $message, axis: .vertical)
+                Picker("Tipo de aviso", selection: $category) {
+                    ForEach(["informativo", "urgente", "evento", "mantenimiento"], id: \.self) {
+                        Text($0.capitalized).tag($0)
+                    }
+                }
+                Toggle("Caduca", isOn: $hasExpiry)
+                if hasExpiry { DatePicker("Vigente hasta", selection: $expiration, in: Date()...) }
+                Button("Publicar") { Task { await save() } }.disabled(busy || title.isEmpty || title.count > 50 || message.isEmpty || message.count > 20000)
+                if let error { Text(error).foregroundStyle(.red) }
+            }
+            .navigationTitle("Publicar aviso")
+            .toolbar { Button("Cerrar") { dismiss() }.disabled(busy) }
+            .interactiveDismissDisabled(busy)
+        }
+    }
+
+    private func save() async {
+        busy = true
+        defer { busy = false }
+        var body = ["titulo": title, "mensaje": message, "tipo_aviso": category]
+        if hasExpiry { body["fecha_expiracion"] = expiration.ISO8601Format() }
+        let request = last.flatMap { $0.p_aviso == body ? $0 : nil } ?? NoticeRequest(p_id: UUID(), p_aviso: body)
+        last = request
+        do {
+            let _: EmptyResponse = try await auth.rpc("sisaep_publicar_aviso_offline", body: request)
+            await published()
+            dismiss()
         } catch { self.error = error.localizedDescription }
     }
 }

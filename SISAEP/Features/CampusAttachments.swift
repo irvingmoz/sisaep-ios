@@ -56,7 +56,7 @@ struct CampusUpload: Identifiable {
     }
 }
 
-private struct LocalExport: FileDocument {
+struct LocalExport: FileDocument {
     static var readableContentTypes: [UTType] { [.data] }
     let bytes: Data
 

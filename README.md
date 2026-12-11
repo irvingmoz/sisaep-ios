@@ -18,15 +18,15 @@ SISAEP_SUPABASE_HOST = TU-PROYECTO.supabase.co
 SISAEP_SUPABASE_PUBLISHABLE_KEY = sb_publishable_...
 ```
 
-## Estado de portabilidad
+## Funciones de iOS
 
-Esta es la base inicial de la versión iOS, no una declaración de paridad completa. Ya incluye acceso con Supabase, recuperación por código, navegación nativa y el flujo de alta voluntaria de materias que conserva las reglas del servidor (`sisaep_grupos_para_alta` y `sisaep_alta_materia_alumno`). La función RPC decide si el alumno puede inscribirse por padrón o por alta libre habilitada.
+El proyecto usa el mismo acceso, calendario y datos académicos que Android. Incluye prerregistro, agenda, alta de materias, asistencia por QR, importación de constancias, Campus, perfil y operaciones pendientes por cuenta.
 
-El inventario de funciones a portar está en [`PORTABILIDAD.md`](PORTABILIDAD.md). Los módulos que aún no se han adaptado aparecen identificados dentro de la app.
+Consulta [PORTABILIDAD.md](PORTABILIDAD.md) para ver las funciones disponibles, las diferencias con Android 1.25.2 y cómo probarlas en Xcode.
 
 ## Requisitos de compilación
 
-Xcode y macOS son necesarios para compilar, usar el simulador y firmar. Este entorno Windows no puede validar el binario iOS. Antes de distribuir por TestFlight también se requieren los identificadores, certificados y configuración de Apple Developer.
+Xcode y macOS son necesarios para compilar, usar el simulador y firmar. Antes de distribuir por TestFlight también se requieren los identificadores, certificados y configuración de Apple Developer.
 
 GitHub Actions está configurado para compilar en macOS al subir cambios. En un repositorio público, el runner macOS estándar de GitHub Actions es gratuito. El flujo compila la app sin firmarla; no publica builds a TestFlight.
 

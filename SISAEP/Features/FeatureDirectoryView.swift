@@ -13,6 +13,7 @@ enum SisaepFeature: String, CaseIterable, Identifiable {
     case notifications = "Notificaciones de Campus"
     case profile = "Perfil, sesiones y privacidad"
     case offline = "Modo sin conexión"
+    case audit = "Auditoría de Campus"
 
     var id: String { rawValue }
 }
@@ -37,6 +38,7 @@ struct FeatureDirectoryView: View {
                 featureLink(.tasks, icon: "checklist")
                 featureLink(.notices, icon: "newspaper")
                 featureLink(.notifications, icon: "bell")
+                if auth.isOperator { featureLink(.audit, icon: "lock.shield") }
             }
             Section("Cuenta y sincronización") {
                 featureLink(.registration, icon: "person.crop.circle.badge.plus")
@@ -70,6 +72,7 @@ struct FeatureDirectoryView: View {
         case .certificates: CertificatesView()
         case .offline: OfflineActionsView()
         case .subjects: StudentSubjectsView()
+        case .audit: CampusAuditView()
         }
     }
 }
