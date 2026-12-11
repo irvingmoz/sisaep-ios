@@ -96,6 +96,7 @@ struct CampusPost: Decodable, Identifiable {
 final class AuthStore: ObservableObject {
     @Published private(set) var email: String?
     @Published private(set) var isStudent = false
+    @Published private(set) var isTeacher = false
     private var authUpdates: Task<Void, Never>?
     @Published private(set) var isRestoring = true
     @Published private(set) var isWorking = false
@@ -142,6 +143,7 @@ final class AuthStore: ObservableObject {
                     self?.email = nil
                     self?.openedCampusSessionID = nil
                     self?.isStudent = false
+                    self?.isTeacher = false
                 } else if event == .tokenRefreshed {
                     self?.email = session?.user.email
                 }
@@ -156,8 +158,10 @@ final class AuthStore: ObservableObject {
         do {
             let profile: CampusProfile = try await campusGET("/api/me")
             isStudent = email != nil && profile.tipo == 1
+            isTeacher = email != nil && profile.tipo == 2
         } catch {
             isStudent = false
+            isTeacher = false
         }
     }
 
@@ -195,6 +199,7 @@ final class AuthStore: ObservableObject {
         defer {
             email = nil
             isStudent = false
+            isTeacher = false
             openedCampusSessionID = nil
             errorMessage = nil
         }
@@ -297,6 +302,7 @@ final class AuthStore: ObservableObject {
     func enroll(_ group: AvailableGroup) async throws -> String {
         guard let client else { throw AppError.notConfigured }
         guard isStudent else { throw AppError.studentRequired }
+        let _: CampusProfile = try await campusGET("/api/me")
         let result: String = try await client
             .rpc("sisaep_alta_materia_alumno", params: [
                 "p_grupo": group.id,
@@ -311,7 +317,13 @@ final class AuthStore: ObservableObject {
         try await campusRequest(path, method: "GET")
     }
 
-    private func campusRequest<Response: Decodable>(_ path: String, method: String) async throws -> Response {
+    func campusPOST<Payload: Encodable, Response: Decodable>(
+        _ path: String, body: Payload, as type: Response.Type = Response.self
+    ) async throws -> Response {
+        try await campusRequest(path, method: "POST", body: JSONEncoder().encode(body))
+    }
+
+    private func campusRequest<Response: Decodable>(_ path: String, method: String, body: Data? = nil) async throws -> Response {
         guard let client, let rawBase = authBaseURL,
               let baseURL = URL(string: rawBase.absoluteString + "/functions/v1/sisaep-campus") else {
             throw AppError.notConfigured
@@ -348,7 +360,7 @@ final class AuthStore: ObservableObject {
         var request = URLRequest(url: url)
         request.httpMethod = method
         if method == "POST" {
-            request.httpBody = Data("{}".utf8)
+            request.httpBody = body ?? Data("{}".utf8)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -367,11 +379,150 @@ final class AuthStore: ObservableObject {
         return try decoder.decode(Response.self, from: data)
     }
 
+    func backend<Response: Decodable>(
+        _ path: String, method: String = "GET", body: Data? = nil,
+        authenticated: Bool = true, query: [URLQueryItem] = []
+    ) async throws -> Response {
+        guard let base = authBaseURL, let client,
+              var parts = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            throw AppError.notConfigured
+        }
+        parts.path = path
+        parts.queryItems = query.isEmpty ? nil : query
+        guard let url = parts.url else { throw CampusAPIError.invalidURL }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue(publicKey, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        let session = authenticated ? try await client.auth.session : nil
+        if let session {
+            request.setValue("Bearer " + session.accessToken, forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, response) = try await http.data(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { throw CampusAPIError.invalidResponse }
+        guard (200..<300).contains(status) else {
+            let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let code = fields?["error_code"] as? String ?? fields?["code"] as? String ?? fields?["codigo"] as? String
+            let message: String
+            switch code {
+            case "email_address_not_authorized": message = "El servidor de correo no tiene habilitado el envío a esta dirección."
+            case "over_email_send_rate_limit": message = "Espera antes de solicitar otro código."
+            case "otp_expired": message = "El código venció o ya fue usado. Solicita otro."
+            case "user_already_exists": message = "Este correo ya tiene una cuenta. Actualiza el estado o inicia sesión."
+            case "SOLICITUD_CAMBIO": message = "La solicitud cambió. Actualiza su estado antes de corregirla."
+            default: message = Self.serverMessage(data) ?? "El servidor rechazó la operación."
+            }
+            throw CampusAPIError.http(status, message)
+        }
+        if let session {
+            let current = try await client.auth.session
+            guard current.user.id == session.user.id else { throw CampusAPIError.accountChanged }
+        }
+        return try JSONDecoder().decode(Response.self, from: data.isEmpty ? Data("{}".utf8) : data)
+    }
+
+    func rpc<Payload: Encodable, Response: Decodable>(
+        _ name: String, body: Payload, authenticated: Bool = true
+    ) async throws -> Response {
+        try await backend("/rest/v1/rpc/" + name, method: "POST", body: JSONEncoder().encode(body), authenticated: authenticated)
+    }
+
+    func registrationSchools() async throws -> [RegistrationSchool] {
+        try await rpc("sisaep_catalogo_escuelas", body: [String: String](), authenticated: false)
+    }
+
+    func ownRegistration(_ receipt: RegistrationReceipt) async throws -> OwnRegistration? {
+        try await rpc("sisaep_solicitud_propia", body: receipt, authenticated: false)
+    }
+
+    func activationStatus(_ receipt: RegistrationReceipt) async throws -> ActivationStatus? {
+        let states: [ActivationStatus] = try await rpc("sisaep_estado_activacion", body: receipt, authenticated: false)
+        return states.first
+    }
+
+    func registrationWidget() async throws -> URL? {
+        let config: RegistrationChallenge = try await backend(
+            "/functions/v1/sisaep-prerregistro/configuracion", authenticated: false
+        )
+        return try config.url()
+    }
+
+    func submitRegistration(_ form: RegistrationForm, receipt: RegistrationReceipt, version: Int?, challenge: String?) async throws {
+        let submission = RegistrationSubmission(p_id: receipt.p_id, p_token: receipt.p_token,
+                                                p_solicitud: form, p_version: version, desafio: challenge)
+        if challenge != nil {
+            let created: RegistrationID = try await backend("/functions/v1/sisaep-prerregistro/solicitudes",
+                method: "POST", body: JSONEncoder().encode(submission), authenticated: false)
+            guard created.id.lowercased() == receipt.p_id else { throw CampusAPIError.invalidResponse }
+        } else if version != nil {
+            let _: OwnRegistration = try await rpc("sisaep_corregir_solicitud", body: submission, authenticated: false)
+        } else {
+            let rows: [RegistrationID] = try await rpc("sisaep_crear_solicitud", body: submission, authenticated: false)
+            guard rows.first?.id.lowercased() == receipt.p_id else { throw CampusAPIError.invalidResponse }
+        }
+    }
+
+    func createApprovedAccount(_ application: OwnRegistration, password: String) async throws {
+        guard application.estado == "Aceptado" else { throw RegistrationError("La solicitud aún requiere aprobación.") }
+        struct Signup: Encodable {
+            let email: String
+            let password: String
+            let data: [String: String]
+        }
+        let form = application.datos
+        let signup = Signup(email: form.correo, password: password, data: [
+            "nombre": form.nombre, "apellido_paterno": form.apellido_paterno,
+            "apellido_materno": form.apellido_materno, "boleta_o_empleado": form.boleta_o_empleado,
+            "curp": form.curp, "escuela_cct": form.escuela_id
+        ])
+        let _: EmptyResponse = try await backend("/auth/v1/signup", method: "POST", body: JSONEncoder().encode(signup), authenticated: false)
+    }
+
+    func confirmRegistration(_ application: OwnRegistration, code: String) async throws {
+        let token = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard application.estado == "Aceptado",
+              token.range(of: #"^[0-9]{6,10}$"#, options: .regularExpression) != nil else {
+            throw RegistrationError("Escribe el código numérico completo.")
+        }
+        struct Confirmation: Decodable {
+            struct User: Decodable { let email: String?; let email_confirmed_at: String? }
+            let access_token: String?
+            let user: User?
+        }
+        let values = ["email": application.datos.correo, "token": token, "type": "email"]
+        let result: Confirmation = try await backend("/auth/v1/verify", method: "POST",
+            body: JSONEncoder().encode(values), authenticated: false)
+        if let accessToken = result.access_token {
+            _ = try? await recoveryRequest("logout?scope=local", method: "POST", body: [:], token: accessToken)
+        }
+        guard result.user?.email_confirmed_at != nil,
+              result.user?.email?.lowercased() == application.datos.correo.lowercased() else {
+            throw RegistrationError("No se pudo confirmar el correo.")
+        }
+    }
+
+    func resendRegistration(_ application: OwnRegistration) async throws {
+        guard application.estado == "Aceptado" else { throw RegistrationError("La solicitud aún requiere aprobación.") }
+        let values = ["type": "signup", "email": application.datos.correo]
+        let _: EmptyResponse = try await backend("/auth/v1/resend", method: "POST",
+            body: JSONEncoder().encode(values), authenticated: false)
+    }
+
+    func currentAccountID() async throws -> String {
+        guard let client else { throw AppError.notConfigured }
+        return try await client.auth.session.user.id.uuidString.lowercased()
+    }
+
     private static func serverMessage(_ data: Data) -> String? {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         return json["message"] as? String ?? json["error"] as? String
     }
 }
+
+struct EmptyResponse: Decodable {}
 
 enum AppError: LocalizedError {
     case notConfigured

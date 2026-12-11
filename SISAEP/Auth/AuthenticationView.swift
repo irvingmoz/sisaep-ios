@@ -43,7 +43,7 @@ struct AuthenticationView: View {
                 Section {
                     Button("Recuperar contraseña") { showingRecovery = true }
                     NavigationLink("Prerregistro y activación") {
-                        FeatureDetailView(feature: .registration)
+                        RegistrationView()
                     }
                 }
             }

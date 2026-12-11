@@ -6,9 +6,9 @@ struct MainTabView: View {
         TabView {
             NavigationStack { HomeView() }
                 .tabItem { Label("Inicio", systemImage: "house") }
-            NavigationStack { PlaceholderModuleView(title: "Calendario", detail: "Calendario escolar IPN") }
+            NavigationStack { SchoolCalendarView() }
                 .tabItem { Label("Calendario", systemImage: "calendar") }
-            NavigationStack { CampusAgendaView() }
+            NavigationStack { AcademicAgendaView() }
                 .tabItem { Label("Agenda", systemImage: "clock") }
             NavigationStack { CampusCoursesView() }
                 .tabItem { Label("Clases", systemImage: "books.vertical") }
@@ -54,19 +54,5 @@ private struct HomeView: View {
             }
         }
         .navigationTitle("Inicio")
-    }
-}
-
-private struct PlaceholderModuleView: View {
-    let title: String
-    let detail: String
-
-    var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: "hammer")
-        } description: {
-            Text("\(detail). Este módulo está en la cola de portabilidad desde Android.")
-        }
-        .navigationTitle(title)
     }
 }
